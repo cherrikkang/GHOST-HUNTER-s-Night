@@ -1,30 +1,34 @@
-import { myRoom, type HuntLocation } from './locations'
+import { huntLocations, myRoom, type HuntLocation } from './locations'
 
 export type HuntAction = 'detector' | 'todo' | 'previous' | 'next'
 export type HuntActionDetail = { action: HuntAction; locationId: string }
 export type HuntOptions = { onAction?: (detail: HuntActionDetail) => void }
 
-/** Reusable room scene. Future location changes replace only background + label. */
+/** One persistent HUD; paired image layers crossfade without replacing controls. */
 export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   const controller = new AbortController()
   host.innerHTML = `
-    <main class="hunt" aria-label="유령 사냥 — My Room">
-      <img class="hunt-background" src="${myRoom.background}" width="2880" height="1800" alt="" draggable="false" />
+    <main class="hunt" aria-label="유령 사냥 — My Room" data-location-id="my-room" data-transitioning="false">
+      <img class="hunt-background is-current" data-location-id="my-room" src="${myRoom.background}" width="2880" height="1800" alt="" draggable="false" />
+      <img class="hunt-background" src="${myRoom.background}" width="2880" height="1800" alt="" draggable="false" hidden />
       <div class="hunt-hud" inert aria-hidden="true">
         <div class="hunt-composition">
           <img class="hunt-logo" src="/intro/title-ghosts.png" width="1891" height="1184" alt="Ghost Hunter’s Night!" draggable="false" />
           <button class="hunt-button hunt-detector" data-action="detector" type="button" aria-label="Ghost Detector" disabled><img src="/hunt/detector.png" width="347" height="369" alt="" draggable="false" /></button>
           <button class="hunt-button hunt-todo" data-action="todo" type="button" aria-label="To do list" disabled><img src="/hunt/todo.png" width="231" height="247" alt="" draggable="false" /></button>
           <button class="hunt-button hunt-arrow hunt-previous" data-action="previous" type="button" aria-label="이전 장소" disabled><span class="hunt-arrow-art hunt-arrow-art--left" aria-hidden="true"></span></button>
-          <img class="hunt-location" src="${myRoom.label.src}" width="${myRoom.label.width}" height="${myRoom.label.height}" alt="My Room" draggable="false" />
+          <div class="hunt-location" role="status" aria-live="polite" aria-atomic="true">
+            <img class="hunt-location-image is-current" data-location-id="my-room" src="${myRoom.label.src}" width="${myRoom.label.width}" height="${myRoom.label.height}" alt="My Room" draggable="false" />
+            <img class="hunt-location-image" src="${myRoom.label.src}" width="${myRoom.label.width}" height="${myRoom.label.height}" alt="" aria-hidden="true" draggable="false" hidden />
+          </div>
           <button class="hunt-button hunt-arrow hunt-next" data-action="next" type="button" aria-label="다음 장소" disabled><span class="hunt-arrow-art hunt-arrow-art--right" aria-hidden="true"></span></button>
         </div>
       </div>
     </main>`
   const scene = host.querySelector<HTMLElement>('.hunt')!
   const hud = host.querySelector<HTMLElement>('.hunt-hud')!
-  const background = host.querySelector<HTMLImageElement>('.hunt-background')!
-  const label = host.querySelector<HTMLImageElement>('.hunt-location')!
+  const backgrounds = [...host.querySelectorAll<HTMLImageElement>('.hunt-background')]
+  const labels = [...host.querySelectorAll<HTMLImageElement>('.hunt-location-image')]
   const buttons = [...host.querySelectorAll<HTMLButtonElement>('.hunt-button')]
   const buttonSizes = new ResizeObserver(entries => {
     for (const entry of entries) {
@@ -40,7 +44,97 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   let revealing: Promise<void> | undefined
   let revealTimer: ReturnType<typeof setTimeout> | undefined
   let resolveReveal: (() => void) | undefined
-  let locationRequest = 0
+  let activeLayer = 0
+  let requestedIndex = 0
+  let locationQueue = Promise.resolve()
+  let locationAnimations: Animation[] = []
+  const preloadCache = new Map<string, Promise<void>>()
+
+  const preload = (next: HuntLocation): Promise<void> => {
+    const key = `${next.background}|${next.label.src}`
+    const existing = preloadCache.get(key)
+    if (existing) return existing
+    const background = new Image()
+    const label = new Image()
+    background.src = next.background
+    label.src = next.label.src
+    const pending = Promise.all([background.decode(), label.decode()]).then(() => undefined)
+    preloadCache.set(key, pending)
+    // A failed request can be retried; it never removes the displayed room.
+    void pending.catch(() => preloadCache.delete(key))
+    return pending
+  }
+  // Begin loading during the intro/menu, rather than on the first arrow click.
+  huntLocations.forEach(next => { void preload(next).catch(() => undefined) })
+
+  const changeLocation = async (next: HuntLocation): Promise<void> => {
+    if (disposed || next.id === location.id) return
+    scene.dataset.transitioning = 'true'
+    try {
+      await preload(next)
+      if (disposed) return
+      const incoming = 1 - activeLayer
+      const nextBackground = backgrounds[incoming]!
+      const nextLabel = labels[incoming]!
+      const oldBackground = backgrounds[activeLayer]!
+      const oldLabel = labels[activeLayer]!
+      nextBackground.src = next.background
+      nextLabel.src = next.label.src
+      nextLabel.width = next.label.width
+      nextLabel.height = next.label.height
+      nextLabel.alt = next.name
+      nextBackground.dataset.locationId = next.id
+      nextLabel.dataset.locationId = next.id
+      await Promise.all([nextBackground.decode(), nextLabel.decode()])
+      if (disposed) return
+      nextBackground.style.zIndex = '1'
+      oldBackground.style.zIndex = '0'
+      nextLabel.style.zIndex = '1'
+      oldLabel.style.zIndex = '0'
+      nextBackground.hidden = false
+      nextLabel.hidden = false
+      const timing: KeyframeAnimationOptions = {
+        duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300,
+        easing: 'ease-in-out', fill: 'both',
+      }
+      // Keep the old background fully opaque underneath. This avoids a dark dip
+      // halfway through the fade, while both incoming images use the same clock.
+      locationAnimations = [
+        nextBackground.animate([{ opacity: 0 }, { opacity: 1 }], timing),
+        nextLabel.animate([{ opacity: 0 }, { opacity: 1 }], timing),
+        oldLabel.animate([{ opacity: 1 }, { opacity: 0 }], timing),
+      ]
+      const start = document.timeline.currentTime
+      if (start !== null) locationAnimations.forEach(animation => { animation.startTime = start })
+      await Promise.all(locationAnimations.map(animation => animation.finished.catch(() => undefined)))
+      if (disposed) return
+      oldBackground.hidden = true
+      oldLabel.hidden = true
+      oldBackground.classList.remove('is-current')
+      oldLabel.classList.remove('is-current')
+      oldLabel.setAttribute('aria-hidden', 'true')
+      nextBackground.classList.add('is-current')
+      nextLabel.classList.add('is-current')
+      nextLabel.removeAttribute('aria-hidden')
+      locationAnimations.forEach(animation => animation.cancel())
+      locationAnimations = []
+      activeLayer = incoming
+      location = next
+      scene.dataset.locationId = next.id
+      scene.setAttribute('aria-label', `유령 사냥 — ${next.name}`)
+      host.dispatchEvent(new CustomEvent('hunt:locationchange', { detail: { locationId: next.id, name: next.name } }))
+    } finally {
+      if (!disposed) scene.dataset.transitioning = 'false'
+    }
+  }
+
+  const enqueueLocation = (next: HuntLocation): Promise<void> => {
+    // Every click retains its place in order, including mixed left/right bursts.
+    // A slower image decode can never overtake another background/label pair.
+    const change = locationQueue.then(() => changeLocation(next))
+    locationQueue = change.catch(() => undefined)
+    return change
+  }
 
   const enable = () => {
     if (disposed || ready) return
@@ -66,6 +160,14 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     }
     options.onAction?.(detail)
     host.dispatchEvent(new CustomEvent<HuntActionDetail>('hunt:action', { detail }))
+    if (detail.action === 'previous' || detail.action === 'next') {
+      const delta = detail.action === 'next' ? 1 : -1
+      requestedIndex = (requestedIndex + delta + huntLocations.length) % huntLocations.length
+      const next = huntLocations[requestedIndex]!
+      void enqueueLocation(next).catch(() => {
+        host.dispatchEvent(new CustomEvent('hunt:locationerror', { detail: { locationId: next.id } }))
+      })
+    }
   }, { signal: controller.signal }))
 
   return {
@@ -85,27 +187,18 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       })
       return revealing
     },
-    async setLocation(next: HuntLocation): Promise<void> {
-      const request = ++locationRequest
-      const nextBackground = new Image()
-      const nextLabel = new Image()
-      nextBackground.src = next.background
-      nextLabel.src = next.label.src
-      await Promise.all([nextBackground.decode(), nextLabel.decode()])
-      if (disposed || request !== locationRequest) return
-      background.src = next.background
-      label.src = next.label.src
-      label.width = next.label.width
-      label.height = next.label.height
-      label.alt = next.name
-      scene.setAttribute('aria-label', `유령 사냥 — ${next.name}`)
-      location = next
+    setLocation(next: HuntLocation): Promise<void> {
+      const index = huntLocations.findIndex(item => item.id === next.id)
+      if (index >= 0) requestedIndex = index
+      return enqueueLocation(next)
     },
     dispose() {
       disposed = true
       controller.abort()
       buttonSizes.disconnect()
       clearTimeout(revealTimer)
+      locationAnimations.forEach(animation => animation.cancel())
+      preloadCache.clear()
       resolveReveal?.()
       host.replaceChildren()
     },

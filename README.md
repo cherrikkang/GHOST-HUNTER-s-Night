@@ -1,6 +1,6 @@
 # GHOST HUNTER’s Night
 
-Vite + vanilla TypeScript. The current experience contains the supplied **intro → menu → My Room** scenes. Detector contents, to-do contents, other destinations, and game mechanics are not implemented yet.
+Vite + vanilla TypeScript. The current experience contains the supplied **intro → menu → four hunting locations**. Detector contents, to-do contents, other menu destinations, and game mechanics are not implemented yet.
 
 ## Commands
 
@@ -36,15 +36,17 @@ Button hover uses brightness 1.09 and a centered transform adding 3px to total w
 
 `mountMenu(host, { onSelect })` accepts an action callback. The host also emits `menu:select` with detail `hunter-id`, `weapon`, `hunt`, or `archive`. `hunt` now reveals My Room; the other buttons leave the menu visible. `suspend()` disables menu input and stops the signal effect while opening My Room.
 
-## My Room / shared hunting scene
+## Four locations / shared hunting scene
 
-`GO GHOST HUNTING` fades in the provided sharp room background with a separate shared HUD: logo at top left, detector at top right, to-do note on the right, independent arrows at the bottom corners, and the original My Room label at bottom center. The previous menu becomes inert immediately; room controls unlock after the reveal to prevent repeated input during transition. No extra content opens on any room button yet.
+`GO GHOST HUNTING` always opens My Room with a separate shared HUD: logo at top left, detector at top right, to-do note on the right, independent arrows at the bottom corners, and the location label at bottom center. The previous menu becomes inert immediately; room controls unlock after the reveal to prevent repeated input during transition. Detector and to-do contents are not added yet.
 
-All five files in `public/hunt/` are exact copies of supplied PNGs: `my-room.png`, `detector.png`, `todo.png`, `arrows.png`, and `my-room-label.png`. The logo reuses the supplied `public/intro/title-ghosts.png`. No background graphics are flattened together. `arrows.png` is one wide source with transparent space between its ends: two small independently positioned buttons show only its ends using CSS background positioning. No full-width arrow click target exists, and the HUD wrappers use `pointer-events: none` so empty areas remain available for future room interactions.
+All PNG files in `public/hunt/` are exact copies of supplied sources: the four backgrounds (`my-room.png`, `living-room.png`, `attic.png`, `backyard.png`), their `*-label.png` images, and shared `detector.png`, `todo.png`, `arrows.png`. Completed composition mockups are not used as backgrounds. The logo reuses the supplied `public/intro/title-ghosts.png`. No background graphics are flattened together. `arrows.png` is one wide source with transparent space between its ends: two small independently positioned buttons show only its ends using CSS background positioning. No full-width arrow click target exists, and the HUD wrappers use `pointer-events: none` so empty areas remain available for future room interactions.
 
-`src/features/hunt/locations.ts` defines `HuntLocation` and only the supplied `myRoom` entry. `mountHunt().setLocation(next)` preloads a future location's background and label and swaps only those images. Shared logo/button elements and their positions stay intact. Failed loads preserve the current room, and a stale concurrent request cannot replace a newer location. Other locally available artwork is intentionally not added.
+`src/features/hunt/locations.ts` defines `HuntLocation` and ordered `huntLocations`: **My Room → Living Room → Attic → Backyard → My Room**. Right advances one step; left reverses, including wraparound. All background/label pairs begin preloading while the intro/menu is shown. Each arrow input queues one destination relative to the last requested destination, preserving the order of rapid or mixed clicks. `mountHunt().setLocation(next)` uses the same serialized queue. Decode failures keep the current images visible and report `hunt:locationerror`; later queued requests can still proceed.
 
-`mountHunt(host, { onAction })` and the host's `hunt:action` event provide four independent hooks. Event detail is `{ action: 'detector' | 'todo' | 'previous' | 'next', locationId: 'my-room' }`. Arrows currently emit only; they do not invent another location. Future weapon/ID buttons can be placed in the same HUD composition without changing location data; neither is shown now.
+Two reusable background layers and two name-image layers perform a 300ms fade on a shared animation clock. The old background remains fully opaque under the incoming one, avoiding a blank/dark frame. Name images keep their natural ratios at a common height and center. Only after each transition completes is the displayed location committed, with `hunt:locationchange` detail `{ locationId, name }`. Shared logo/buttons are never recreated or animated by room changes. Reduced-motion preferences make location changes immediate.
+
+`mountHunt(host, { onAction })` and the host's `hunt:action` event provide four independent hooks. Event detail is `{ action: 'detector' | 'todo' | 'previous' | 'next', locationId }`, with the currently displayed location ID. Arrows additionally navigate; detector and to-do remain hooks only. Future weapon/ID buttons can be placed in the same HUD composition without changing location data; neither is shown now.
 
 Hover brightens only the hovered button and adds 3px to its total width with a 200ms centered transform; a ResizeObserver keeps the expansion at about 1.5px per side at all sizes. Pressing slightly shrinks/darkens the button. Keyboard focus and touch activation are supported. On portrait screens the HUD stays near screen edges with independent, proportional image sizing; no buttons overlap or require scrolling.
 

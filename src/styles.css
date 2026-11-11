@@ -227,6 +227,7 @@ body { min-width: 0; }
 .hunt-hud {
   position: absolute;
   inset: 0;
+  z-index: 2;
   display: grid;
   place-items: center;
   pointer-events: none;
@@ -286,6 +287,17 @@ body { min-width: 0; }
   top: 85.8%;
   width: 8.55%;
   height: auto;
+  aspect-ratio: 246 / 122;
+  pointer-events: none;
+}
+.hunt-location-image {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: auto;
+  height: 100%;
+  max-width: none;
+  transform: translateX(-50%);
   pointer-events: none;
 }
 @media (hover: hover) {

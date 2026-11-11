@@ -40,6 +40,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   buttons.forEach(button => buttonSizes.observe(button))
   let location = myRoom
   let ready = false
+  let suspended = false
   let disposed = false
   let revealing: Promise<void> | undefined
   let revealTimer: ReturnType<typeof setTimeout> | undefined
@@ -47,6 +48,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   let activeLayer = 0
   let requestedIndex = 0
   let locationQueue = Promise.resolve()
+  let navigationEpoch = 0
   let locationAnimations: Animation[] = []
   const preloadCache = new Map<string, Promise<void>>()
 
@@ -67,12 +69,12 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   // Begin loading during the intro/menu, rather than on the first arrow click.
   huntLocations.forEach(next => { void preload(next).catch(() => undefined) })
 
-  const changeLocation = async (next: HuntLocation): Promise<void> => {
-    if (disposed || next.id === location.id) return
+  const changeLocation = async (next: HuntLocation, epoch: number): Promise<void> => {
+    if (disposed || suspended || epoch !== navigationEpoch || next.id === location.id) return
     scene.dataset.transitioning = 'true'
     try {
       await preload(next)
-      if (disposed) return
+      if (disposed || suspended || epoch !== navigationEpoch) return
       const incoming = 1 - activeLayer
       const nextBackground = backgrounds[incoming]!
       const nextLabel = labels[incoming]!
@@ -86,7 +88,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       nextBackground.dataset.locationId = next.id
       nextLabel.dataset.locationId = next.id
       await Promise.all([nextBackground.decode(), nextLabel.decode()])
-      if (disposed) return
+      if (disposed || suspended || epoch !== navigationEpoch) return
       nextBackground.style.zIndex = '1'
       oldBackground.style.zIndex = '0'
       nextLabel.style.zIndex = '1'
@@ -107,7 +109,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       const start = document.timeline.currentTime
       if (start !== null) locationAnimations.forEach(animation => { animation.startTime = start })
       await Promise.all(locationAnimations.map(animation => animation.finished.catch(() => undefined)))
-      if (disposed) return
+      if (disposed || suspended || epoch !== navigationEpoch) return
       oldBackground.hidden = true
       oldLabel.hidden = true
       oldBackground.classList.remove('is-current')
@@ -124,14 +126,15 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       scene.setAttribute('aria-label', `유령 사냥 — ${next.name}`)
       host.dispatchEvent(new CustomEvent('hunt:locationchange', { detail: { locationId: next.id, name: next.name } }))
     } finally {
-      if (!disposed) scene.dataset.transitioning = 'false'
+      if (!disposed && epoch === navigationEpoch) scene.dataset.transitioning = 'false'
     }
   }
 
   const enqueueLocation = (next: HuntLocation): Promise<void> => {
     // Every click retains its place in order, including mixed left/right bursts.
     // A slower image decode can never overtake another background/label pair.
-    const change = locationQueue.then(() => changeLocation(next))
+    const epoch = navigationEpoch
+    const change = locationQueue.then(() => changeLocation(next, epoch))
     locationQueue = change.catch(() => undefined)
     return change
   }
@@ -153,7 +156,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
 
   buttons.forEach(button => button.addEventListener('click', (event) => {
     event.stopPropagation()
-    if (!ready) return
+    if (!ready || suspended) return
     const detail: HuntActionDetail = {
       action: button.dataset.action as HuntAction,
       locationId: location.id,
@@ -171,6 +174,29 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   }, { signal: controller.signal }))
 
   return {
+    suspend() {
+      // Freeze the last displayed location when opening a detail screen, even
+      // if rapid arrow inputs have left a transition or queued moves pending.
+      suspended = true
+      navigationEpoch++
+      locationAnimations.forEach(animation => animation.cancel())
+      locationAnimations = []
+      backgrounds.forEach((image, index) => { image.hidden = index !== activeLayer })
+      labels.forEach((image, index) => { image.hidden = index !== activeLayer })
+      requestedIndex = huntLocations.findIndex(item => item.id === location.id)
+      scene.dataset.transitioning = 'false'
+      hud.inert = true
+      hud.setAttribute('aria-hidden', 'true')
+      buttons.forEach(button => { button.disabled = true })
+    },
+    resume() {
+      if (disposed) return
+      suspended = false
+      hud.inert = false
+      hud.removeAttribute('aria-hidden')
+      buttons.forEach(button => { button.disabled = false })
+      host.querySelector<HTMLButtonElement>('.hunt-todo')?.focus({ preventScroll: true })
+    },
     reveal(): Promise<void> {
       if (revealing) return revealing
       if (disposed) return Promise.resolve()

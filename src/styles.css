@@ -323,3 +323,92 @@ body { min-width: 0; }
   .hunt { transition-duration: 180ms; }
   .hunt-button { transition-duration: 0ms; }
 }
+
+.todo-detail {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  opacity: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.todo-background {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+}
+.todo-composition {
+  position: relative;
+  width: min(100vw, 160vh);
+  width: min(100vw, 160dvh);
+  aspect-ratio: 8 / 5;
+}
+.todo-note-position {
+  position: absolute;
+  left: 50%;
+  top: 52.5%;
+  width: 38.8542%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.todo-note {
+  display: block;
+  width: 100%;
+  height: auto;
+  animation: todo-float 4s ease-in-out infinite;
+}
+.todo-back {
+  position: absolute;
+  left: 5.9%;
+  top: 83.4%;
+  width: 5.5556%;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  line-height: 0;
+  cursor: pointer;
+  transform-origin: center;
+  transition: transform 200ms ease, filter 200ms ease;
+  --hover-scale: 1.02;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.todo-back img { display: block; width: 100%; height: auto; pointer-events: none; }
+@media (hover: hover) {
+  .todo-back:not(:disabled):hover { filter: brightness(1.09); transform: scale(var(--hover-scale)); }
+}
+.todo-back:not(:disabled):active { transform: scale(0.98); filter: brightness(0.96); }
+.todo-back:focus-visible { outline: 2px solid #c0ffdf; outline-offset: 3px; border-radius: 5px; }
+.todo-back:disabled { cursor: default; }
+@keyframes todo-float {
+  0%, 100% { transform: translateY(-6px); }
+  50% { transform: translateY(6px); }
+}
+@media (max-aspect-ratio: 4 / 5) {
+  .todo-composition { width: 100%; height: 100%; aspect-ratio: auto; }
+  .todo-note-position {
+    top: 46%;
+    width: min(88vw, 57vh);
+    width: min(88vw, 57dvh);
+  }
+  .todo-back {
+    left: 5%;
+    top: auto;
+    bottom: 7%;
+    width: min(15vw, 12vh);
+    width: min(15vw, 12dvh);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .todo-note { animation: none; }
+  .todo-back { transition-duration: 0ms; }
+}

@@ -1,6 +1,6 @@
 # GHOST HUNTER’s Night
 
-Vite + vanilla TypeScript. The current experience contains the supplied **intro → menu → four hunting locations**. Detector contents, to-do contents, other menu destinations, and game mechanics are not implemented yet.
+Vite + vanilla TypeScript. The current experience contains the supplied **intro → menu → four hunting locations**, with a shared To do list detail screen. Detector contents, other menu destinations, and game mechanics are not implemented yet.
 
 ## Commands
 
@@ -38,7 +38,7 @@ Button hover uses brightness 1.09 and a centered transform adding 3px to total w
 
 ## Four locations / shared hunting scene
 
-`GO GHOST HUNTING` always opens My Room with a separate shared HUD: logo at top left, detector at top right, to-do note on the right, independent arrows at the bottom corners, and the location label at bottom center. The previous menu becomes inert immediately; room controls unlock after the reveal to prevent repeated input during transition. Detector and to-do contents are not added yet.
+`GO GHOST HUNTING` always opens My Room with a separate shared HUD: logo at top left, detector at top right, to-do note on the right, independent arrows at the bottom corners, and the location label at bottom center. The previous menu becomes inert immediately; room controls unlock after the reveal to prevent repeated input during transition. To do list opens the memo scene; detector contents are not added yet.
 
 All PNG files in `public/hunt/` are exact copies of supplied sources: the four backgrounds (`my-room.png`, `living-room.png`, `attic.png`, `backyard.png`), their `*-label.png` images, and shared `detector.png`, `todo.png`, `arrows.png`. Completed composition mockups are not used as backgrounds. The logo reuses the supplied `public/intro/title-ghosts.png`. No background graphics are flattened together. `arrows.png` is one wide source with transparent space between its ends: two small independently positioned buttons show only its ends using CSS background positioning. No full-width arrow click target exists, and the HUD wrappers use `pointer-events: none` so empty areas remain available for future room interactions.
 
@@ -46,9 +46,23 @@ All PNG files in `public/hunt/` are exact copies of supplied sources: the four b
 
 Two reusable background layers and two name-image layers perform a 300ms fade on a shared animation clock. The old background remains fully opaque under the incoming one, avoiding a blank/dark frame. Name images keep their natural ratios at a common height and center. Only after each transition completes is the displayed location committed, with `hunt:locationchange` detail `{ locationId, name }`. Shared logo/buttons are never recreated or animated by room changes. Reduced-motion preferences make location changes immediate.
 
-`mountHunt(host, { onAction })` and the host's `hunt:action` event provide four independent hooks. Event detail is `{ action: 'detector' | 'todo' | 'previous' | 'next', locationId }`, with the currently displayed location ID. Arrows additionally navigate; detector and to-do remain hooks only. Future weapon/ID buttons can be placed in the same HUD composition without changing location data; neither is shown now.
+`mountHunt(host, { onAction })` and the host's `hunt:action` event provide four independent hooks. Event detail is `{ action: 'detector' | 'todo' | 'previous' | 'next', locationId }`, with the currently displayed location ID. Arrows navigate, to-do opens the memo, and detector remains a hook only. Future weapon/ID buttons can be placed in the same HUD composition without changing location data; neither is shown now.
 
 Hover brightens only the hovered button and adds 3px to its total width with a 200ms centered transform; a ResizeObserver keeps the expansion at about 1.5px per side at all sizes. Pressing slightly shrinks/darkens the button. Keyboard focus and touch activation are supported. On portrait screens the HUD stays near screen edges with independent, proportional image sizing; no buttons overlap or require scrolling.
+
+## To do list detail
+
+The same dedicated scene opens from all four rooms. `public/todo/background.png`, `note.png`, and `back.png` are unchanged copies of the supplied memo-free background, complete handwritten memo PNG, and Back PNG. The full composition reference is not used as a background. Text and check marks remain image content, with no interactive checkboxes or editable text.
+
+`mountTodo()` owns the detail scene, with a 300ms opacity fade on entry/return. Only the note image floats ±6px vertically over 4 seconds; no rotation is added. The background and Back stay fixed. Back uses the existing 200ms brightness/centered enlargement and pressed effects. A contained reference composition and a portrait layout keep the note and Back visible without scrolling. Reduced-motion preferences remove the float and make fades immediate.
+
+When opening, `hunt.suspend()` disables the hunting HUD and freezes the last committed location, cancelling an in-progress crossfade and any queued moves through a navigation epoch. The room host is hidden after the memo becomes opaque. Back reveals that retained room under its fade-out, then `hunt.resume()` restores input and focus to the To do list button. The same room/HUD elements are retained; the current location is not reset. Repeated clicks during entry/return are ignored, and keyboard focus stays in the memo while open.
+
+Before this change, the complete four-room version was preserved at commit `5ad58547e6ff53bc7a0926679706dfaf3e58b3b2`, branch `backup/pre-todo-detail-2026-11-11`, and bundle `../ghost-hunters-night-before-todo-2026-11-11.bundle`. To inspect it without replacing current work:
+
+```sh
+git worktree add ../ghost-hunters-night-pre-todo backup/pre-todo-detail-2026-11-11
+```
 
 ## Structure
 
@@ -57,7 +71,8 @@ Hover brightens only the hovered button and adds 3px to its total width with a 2
 - `src/features/menu/screen.ts`: menu reveal lifecycle, action hooks, signal effects.
 - `src/features/hunt/screen.ts`: shared room HUD, reveal, location updates, action hooks.
 - `src/features/hunt/locations.ts`: location-specific artwork configuration.
-- `src/styles.css`: intro/menu/hunt styles and proportional layouts.
+- `src/features/todo/screen.ts`: memo scene lifecycle, fade, Back, keyboard focus.
+- `src/styles.css`: intro/menu/hunt/todo styles and proportional layouts.
 - `src/features/id-card/`, `src/core/`: previous modules retained but not mounted/imported by the intro.
 
 ## Restore the previous experiment

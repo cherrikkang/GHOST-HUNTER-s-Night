@@ -1,6 +1,6 @@
 # GHOST HUNTER’s Night
 
-Vite + vanilla TypeScript. The current experience contains the supplied **intro → menu → four hunting locations**, with a shared To do list detail screen. Detector contents, other menu destinations, and game mechanics are not implemented yet.
+Vite + vanilla TypeScript. The current experience contains the supplied **intro → menu → four hunting locations**, with shared To do list and interactive Ghost Detector detail screens. Other menu destinations and hunting mechanics are not implemented yet.
 
 ## Commands
 
@@ -38,7 +38,7 @@ Button hover uses brightness 1.09 and a centered transform adding 3px to total w
 
 ## Four locations / shared hunting scene
 
-`GO GHOST HUNTING` always opens My Room with a separate shared HUD: logo at top left, detector at top right, to-do note on the right, independent arrows at the bottom corners, and the location label at bottom center. The previous menu becomes inert immediately; room controls unlock after the reveal to prevent repeated input during transition. To do list opens the memo scene; detector contents are not added yet.
+`GO GHOST HUNTING` always opens My Room with a separate shared HUD: logo at top left, detector at top right, to-do note on the right, independent arrows at the bottom corners, and the location label at bottom center. The previous menu becomes inert immediately; room controls unlock after the reveal to prevent repeated input during transition. To do list opens the memo scene; Ghost Detector opens the interactive detector scene.
 
 All PNG files in `public/hunt/` are exact copies of supplied sources: the four backgrounds (`my-room.png`, `living-room.png`, `attic.png`, `backyard.png`), their `*-label.png` images, and shared `detector.png`, `todo.png`, `arrows.png`. Completed composition mockups are not used as backgrounds. The logo reuses the supplied `public/intro/title-ghosts.png`. No background graphics are flattened together. `arrows.png` is one wide source with transparent space between its ends: two small independently positioned buttons show only its ends using CSS background positioning. No full-width arrow click target exists, and the HUD wrappers use `pointer-events: none` so empty areas remain available for future room interactions.
 
@@ -46,7 +46,7 @@ All PNG files in `public/hunt/` are exact copies of supplied sources: the four b
 
 Two reusable background layers and two name-image layers perform a 300ms fade on a shared animation clock. The old background remains fully opaque under the incoming one, avoiding a blank/dark frame. Name images keep their natural ratios at a common height and center. Only after each transition completes is the displayed location committed, with `hunt:locationchange` detail `{ locationId, name }`. Shared logo/buttons are never recreated or animated by room changes. Reduced-motion preferences make location changes immediate.
 
-`mountHunt(host, { onAction })` and the host's `hunt:action` event provide four independent hooks. Event detail is `{ action: 'detector' | 'todo' | 'previous' | 'next', locationId }`, with the currently displayed location ID. Arrows navigate, to-do opens the memo, and detector remains a hook only. Future weapon/ID buttons can be placed in the same HUD composition without changing location data; neither is shown now.
+`mountHunt(host, { onAction })` and the host's `hunt:action` event provide four independent hooks. Event detail is `{ action: 'detector' | 'todo' | 'previous' | 'next', locationId }`, with the currently displayed location ID. Arrows navigate; to-do and detector open their respective detail screens. Future weapon/ID buttons can be placed in the same HUD composition without changing location data; neither is shown now.
 
 Hover brightens only the hovered button and adds 3px to its total width with a 200ms centered transform; a ResizeObserver keeps the expansion at about 1.5px per side at all sizes. Pressing slightly shrinks/darkens the button. Keyboard focus and touch activation are supported. On portrait screens the HUD stays near screen edges with independent, proportional image sizing; no buttons overlap or require scrolling.
 
@@ -64,6 +64,18 @@ Before this change, the complete four-room version was preserved at commit `5ad5
 git worktree add ../ghost-hunters-night-pre-todo backup/pre-todo-detail-2026-11-11
 ```
 
+## Ghost Detector detail
+
+Before implementation, commit `a8d0217bbe06371c0b2a59c7fee56c4ef8daf584` (`탐지기 확대 화면 작업 전 복원 지점`) preserved the complete existing experience. All five PNGs in `public/detector/` are unchanged source copies: dedicated `background.png`, empty-radar `body.png`, `ghost.png`, `title.png`, `prompt.png`. The completed mockup is not used as a background. Back reuses `public/todo/back.png`.
+
+`mountDetector()` creates one shared scene for all four rooms. The dedicated background, title, prompt, Back and detector are separate elements. On every open, the device slides from below the viewport into place over 700ms using a smooth deceleration curve. Entry/return fades take 300ms. The lower handle intentionally continues beyond the desktop viewport, following the supplied reference; the circular screen, title, prompt and Back remain visible. Portrait layout shows the complete device at a smaller scale.
+
+The original 1418 × 2464 body defines a glass circle centered at source (672,686), radius 420. A fixed circular button is a sibling of the shaking artwork; its source-proportional geometry is shared with the clipped ghost layer. Only entering this circle activates the effect. Circle corners outside the disc reject pointer hits. Keyboard focus activates the same effect; on touch devices, holding the circular screen activates it until release.
+
+One recursive timeout generates 1–4 copies of the provided ghost PNG every 600–1000ms. Random sprite positions keep all four corners inside the disc; clipping also contains the green glow. Each group briefly fades in/out. The body and ghost layer share a ±1.5px fast CSS tremble; background, title, Back and prompt do not tremble. The prompt independently floats ±5px over 4 seconds. Leaving the circle immediately stops trembling and clears the timeout, then fades ghosts out over 160ms. Reentry cancels the old fade without adding a second timer.
+
+Back clears all signals, sprite nodes, vibration, entrance/fade animations and pending timers, and restores the retained room with focus on its detector button. Blur/hidden tabs also stop signals. A shared detail-screen lock prevents opening the memo and detector simultaneously. Reduced-motion preferences remove the slide/tremble/float while retaining readable ghost signals. No audio or physical vibration is used.
+
 ## Structure
 
 - `src/main.ts`: current entry point.
@@ -72,7 +84,8 @@ git worktree add ../ghost-hunters-night-pre-todo backup/pre-todo-detail-2026-11-
 - `src/features/hunt/screen.ts`: shared room HUD, reveal, location updates, action hooks.
 - `src/features/hunt/locations.ts`: location-specific artwork configuration.
 - `src/features/todo/screen.ts`: memo scene lifecycle, fade, Back, keyboard focus.
-- `src/styles.css`: intro/menu/hunt/todo styles and proportional layouts.
+- `src/features/detector/screen.ts`: detector entrance, circular inspection, signals, cleanup.
+- `src/styles.css`: scene styles and proportional layouts.
 - `src/features/id-card/`, `src/core/`: previous modules retained but not mounted/imported by the intro.
 
 ## Restore the previous experiment

@@ -189,13 +189,13 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       hud.setAttribute('aria-hidden', 'true')
       buttons.forEach(button => { button.disabled = true })
     },
-    resume() {
+    resume(focusAction: 'detector' | 'todo' = 'todo') {
       if (disposed) return
       suspended = false
       hud.inert = false
       hud.removeAttribute('aria-hidden')
       buttons.forEach(button => { button.disabled = false })
-      host.querySelector<HTMLButtonElement>('.hunt-todo')?.focus({ preventScroll: true })
+      host.querySelector<HTMLButtonElement>(`.hunt-${focusAction}`)?.focus({ preventScroll: true })
     },
     reveal(): Promise<void> {
       if (revealing) return revealing

@@ -1,26 +1,107 @@
-:root{font-family:Arial,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#27354a;background:#dce0e5;font-synthesis:none}
-*{box-sizing:border-box}body{margin:0;min-width:320px}button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #75b5ff;outline-offset:3px}[hidden]{display:none!important}
-.game-terminal{min-height:100svh;display:flex;flex-direction:column}
-.terminal-header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px 4vw 20px;background:#111b32;color:#e9edf6;border-bottom:4px solid #315ee6;box-shadow:0 2px #a1b9ea}
-.wordmark{font-size:22px;font-weight:900;letter-spacing:-1px}.wordmark b{color:#c7e75b;font-style:italic}.wordmark>span{display:block;margin-top:7px;font:9px monospace;letter-spacing:2px;color:#7f9bbb}
-.terminal-location{font:10px monospace;letter-spacing:1px;color:#a4b5ce;display:flex;align-items:center;gap:9px}.terminal-location small{font-size:11px;color:#d8e0ed;border-left:1px solid #3a4b68;margin-left:6px;padding-left:15px}.header-status{width:5px;height:5px;background:#c3e76a;box-shadow:0 0 4px #b4d95c66}
-#id-screen{flex:1;display:grid;align-items:center}
-.id-layout{width:min(1480px,100%);margin:0 auto;padding:36px 4vw 32px;display:grid;grid-template-columns:248px minmax(0,1fr);align-items:center;gap:32px}
-.profile-controls{min-width:0;align-self:center}.control-heading{display:flex;align-items:center;gap:9px;padding-bottom:13px;border-bottom:2px solid #7e8b9c;box-shadow:0 1px #fff}.control-heading h1{font-size:21px;font-weight:800;letter-spacing:-1px;margin:0}.square-light{width:8px;height:8px;background:#315bd8;border:1px solid #1c42ad;box-shadow:inset 1px 1px #93aeff}.setup-intro{font-size:12px;line-height:1.85;color:#758294;margin:16px 0 28px}
-.control-group{margin:0 0 27px}.control-label{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;margin:0 0 11px}.control-label>span{color:#6c7d99;font:10px monospace}
-.upload-button{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:12px 16px;border:1px solid #163c9b;border-radius:0;background:linear-gradient(#4c7cde,#315ecc 48%,#2753bf 49%,#2c56bf);box-shadow:inset 1px 1px #9ebfff,inset -1px -1px #183a91,0 2px #b0b9c7;color:#f6f8ff;font-size:12px;font-weight:700}.upload-button:active{background:#264daa;box-shadow:inset 1px 2px #163785;transform:translateY(1px)}.upload-symbol{font-size:18px;font-family:monospace;color:#cae4ff}.file-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip-path:inset(50%)}
-.file-name{font-size:10px;margin:10px 0 5px;color:#52657c;line-height:1.6;overflow-wrap:anywhere}.control-hint{font-size:10px;line-height:1.8;color:#8a95a4;margin:7px 0 0}.remove-photo{padding:5px 0;border:0;background:transparent;color:#5c6e8c;text-decoration:underline;text-underline-offset:3px;font-size:10px;margin-top:6px}.photo-status{color:#596d86;font-size:10px;line-height:1.5;margin:6px 0 0;min-height:15px}
-#hunter-name{width:100%;min-width:0;padding:12px 11px;border:1px solid #7b8ca4;border-radius:0;box-shadow:inset 1px 2px #c8cfd9,0 1px #fff;color:#213857;background:#f7f9fc;font-size:14px;font-weight:600}#hunter-name::placeholder{color:#a1acba;font-size:11px;font-weight:400}
-.inspection-hint{display:flex;align-items:center;gap:11px;color:#8a96a7;padding-top:17px;border-top:1px solid #b9c1ce;box-shadow:inset 0 1px #eef1f5}.inspection-hint>span{font:25px monospace;color:#a5afbd}.inspection-hint p{font-size:10px;line-height:1.8;margin:0}.control-foot{margin-top:35px;font:7px monospace;letter-spacing:1px;color:#a2adbc}
-.card-workspace{min-width:0;background:#fff;border:1px solid #b4becb;box-shadow:inset 0 1px #fff,0 2px #c6cdd7}.preview-heading,.preview-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;font:8px monospace;letter-spacing:1.1px;color:#8c9bb0}.preview-heading{border-bottom:1px solid #e8edf3}.preview-heading>span:last-child{font-size:7px;white-space:nowrap}.preview-heading i{display:inline-block;width:4px;height:4px;background:#98b946;margin-right:4px;vertical-align:middle}.preview-footer{border-top:1px solid #e8edf3;font-size:7px;color:#a9b4c2}
-.card-scene{position:relative;width:100%;perspective:1500px}.card-float{width:100%;animation:card-float 3.8s ease-in-out infinite}.card-object{position:relative;width:100%;container-type:inline-size;transform:rotateX(var(--rotate-x,0deg)) rotateY(var(--rotate-y,0deg));transform-style:preserve-3d;will-change:transform}
-.card-art{display:block;width:100%;height:auto;user-select:none;pointer-events:none}.card-photo{position:absolute;display:block;object-fit:cover;object-position:50% 50%;overflow:hidden;pointer-events:none;user-select:none}.card-name{position:absolute;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;margin:0;padding:0;font-family:'Arial Black','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-weight:900;line-height:1;color:#273344;text-shadow:0 1px 0 #fff6;user-select:none;pointer-events:none}
-.card-shadow{position:absolute;left:15%;top:86.7%;width:78%;height:3.5%;background:radial-gradient(ellipse,#15274622,#1527460a 50%,transparent 73%);filter:blur(4px);transform:translate(var(--shadow-x,0px),var(--shadow-y,0px));pointer-events:none}
-.card-reflection{position:absolute;inset:0;pointer-events:none;opacity:var(--light-opacity,0);background:radial-gradient(ellipse at var(--light-x,50%) var(--light-y,50%),#fff 0,#ffffff55 25%,transparent 65%);mix-blend-mode:screen}
-.terminal-footer{border-top:1px solid #b9c3d0;box-shadow:inset 0 1px #f5f7fa;padding:13px 4vw;display:flex;justify-content:space-between;gap:10px;color:#8998aa;font:8px monospace;letter-spacing:.8px}
-@keyframes card-float{0%,100%{transform:translateY(4px)}50%{transform:translateY(-4px)}}
-@media(min-width:1600px){.id-layout{grid-template-columns:260px minmax(0,1fr);gap:48px}}
-@media(max-width:1000px){.id-layout{padding-left:24px;padding-right:24px;grid-template-columns:215px minmax(0,1fr);gap:23px}.setup-intro{font-size:11px}.terminal-header{padding-left:24px;padding-right:24px}.preview-heading{padding:11px;font-size:7px;letter-spacing:.5px}.preview-footer{padding:10px;font-size:6px;letter-spacing:.3px}}
-@media(max-width:720px){.terminal-header{padding:19px 20px 17px}.wordmark{font-size:18px;letter-spacing:-.7px}.wordmark>span{font-size:7px;letter-spacing:1.4px}.terminal-location{font-size:7px;letter-spacing:0;gap:5px}.terminal-location small{display:none}.id-layout{display:flex;flex-direction:column;padding:20px 16px 27px;gap:26px}.card-workspace{order:-1;width:100%}.profile-controls{width:100%;align-self:stretch}.control-heading{padding-bottom:12px}.control-heading h1{font-size:20px}.setup-intro{margin:12px 0 21px;font-size:11px}.setup-intro br{display:none}.control-group{margin-bottom:22px}.upload-button{padding:12px}#hunter-name{font-size:16px;padding:13px 11px}.inspection-hint{display:none}.control-foot{margin-top:24px;font-size:6px}.preview-heading{padding:10px;font-size:6px;letter-spacing:.6px}.preview-heading>span:last-child{font-size:6px}.preview-footer{padding:9px 10px;font-size:5px;letter-spacing:.3px}.terminal-footer{font-size:6px;padding:12px 16px;letter-spacing:0}}
-@media(max-width:380px){.terminal-location{display:none}.preview-heading{font-size:5px}}
-@media(prefers-reduced-motion:reduce){.card-float{animation:none}.card-object{transform:none!important;will-change:auto}.card-reflection{display:none}}
+:root {
+  color-scheme: dark;
+  background: #060912;
+  font-family: sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body, #app { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { min-width: 0; }
+
+.intro {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  opacity: 1;
+  transition: opacity 850ms ease-in-out;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.intro-room {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+}
+
+/* Match the 2880 × 1800 reference. Contain the composition independently
+   of the full-bleed room so all foreground artwork stays visible. */
+.intro-composition {
+  position: relative;
+  width: min(100vw, 160vh);
+  width: min(100vw, 160dvh);
+  aspect-ratio: 8 / 5;
+  pointer-events: none;
+}
+
+.intro-title-position {
+  position: absolute;
+  left: 53.3%;
+  top: 49%;
+  width: 66%;
+  transform: translate(-50%, -50%);
+}
+
+.intro-title {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform-origin: center;
+  animation: ghost-sway 6.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.intro-prompt {
+  position: absolute;
+  left: 50%;
+  top: 87.7%;
+  width: 20.9722%;
+  height: auto;
+  transform: translateX(-50%);
+  animation: prompt-glow 3s ease-in-out infinite;
+}
+
+.intro-continue {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.intro-continue:focus-visible { outline: 3px solid #afffe0; outline-offset: -8px; }
+.intro--leaving { opacity: 0; pointer-events: none; }
+
+/* No extra static rotation: the original tilted lettering is in the PNG. */
+@keyframes ghost-sway {
+  0%, 100% { transform: translateY(0.45%) rotate(-0.45deg); }
+  50% { transform: translateY(-0.65%) rotate(0.45deg); }
+}
+
+@keyframes prompt-glow {
+  0%, 100% { opacity: 0.56; filter: brightness(0.85); }
+  50% { opacity: 1; filter: brightness(1.12); }
+}
+
+/* Keep the narrow prompt readable on portrait displays while fitting its art. */
+@media (max-aspect-ratio: 4 / 5) {
+  .intro-prompt { width: 49%; top: 91%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-title, .intro-prompt { animation: none; will-change: auto; }
+  .intro { transition-duration: 200ms; }
+}

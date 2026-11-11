@@ -14,6 +14,7 @@ body { min-width: 0; }
   display: grid;
   place-items: center;
   isolation: isolate;
+  z-index: 2;
   opacity: 1;
   transition: opacity 850ms ease-in-out;
   -webkit-user-select: none;
@@ -104,4 +105,100 @@ body { min-width: 0; }
 @media (prefers-reduced-motion: reduce) {
   .intro-title, .intro-prompt { animation: none; will-change: auto; }
   .intro { transition-duration: 200ms; }
+}
+
+.menu {
+  position: fixed;
+  inset: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.menu-foreground {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 700ms ease-in-out;
+}
+.menu-foreground--visible { opacity: 1; }
+.menu-composition {
+  position: relative;
+  width: min(100vw, 160vh);
+  width: min(100vw, 160dvh);
+  aspect-ratio: 8 / 5;
+}
+.menu-title {
+  position: absolute;
+  left: 8.6%;
+  top: 31.2%;
+  width: 39.4%;
+  height: auto;
+  pointer-events: none;
+}
+.menu-controls {
+  position: absolute;
+  left: 55.1%;
+  top: 28.2%;
+  width: 33.4%;
+  container-type: inline-size;
+}
+.menu-signal {
+  position: absolute;
+  top: 0;
+  left: 20%;
+  width: 64%;
+  aspect-ratio: 614 / 204;
+  transform: translateY(-86%);
+  pointer-events: none;
+}
+.menu-signal img { position: absolute; inset: 0; width: 100%; height: auto; }
+.menu-signal-fixed {
+  -webkit-mask: url('/menu/fixed-mask.svg') center / 100% 100% no-repeat;
+  mask: url('/menu/fixed-mask.svg') center / 100% 100% no-repeat;
+}
+.menu-signal-wave {
+  -webkit-mask: url('/menu/wave-mask.svg') center / 100% 100% no-repeat;
+  mask: url('/menu/wave-mask.svg') center / 100% 100% no-repeat;
+}
+.menu-buttons { position: relative; display: grid; gap: 5.2cqw; }
+.menu-button {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  line-height: 0;
+  cursor: pointer;
+  transform-origin: center;
+  transition: transform 200ms ease, filter 200ms ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.menu-button img { display: block; width: 100%; height: auto; pointer-events: none; }
+@media (hover: hover) {
+  .menu-button:not(:disabled):hover {
+    filter: brightness(1.09);
+    transform: scale(calc(1 + 3px / 100cqw));
+  }
+}
+.menu-button:not(:disabled):active { transform: scale(0.994); filter: brightness(0.96); }
+.menu-button:focus-visible { outline: 2px solid #c0ffdf; outline-offset: 3px; border-radius: 999px; }
+.menu-button:disabled { cursor: default; }
+
+/* Stack on narrow portrait screens, preserving artwork proportions and gaps. */
+@media (max-aspect-ratio: 4 / 5) {
+  .menu-composition {
+    width: min(94vw, 54vh);
+    width: min(94vw, 54dvh);
+    aspect-ratio: 4 / 7;
+  }
+  .menu-title { left: 12%; top: 1%; width: 76%; }
+  .menu-controls { left: 7%; top: 46%; width: 86%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-foreground { transition-duration: 180ms; }
+  .menu-button { transition-duration: 0ms; }
 }

@@ -1,4 +1,4 @@
-/** Intro only. A later stage can listen for `intro:dismissed` on the host. */
+/** Dismissal is emitted after the originating click and the fade complete. */
 export function mountIntro(host: HTMLElement): () => void {
   const controller = new AbortController()
   host.innerHTML = `
@@ -27,12 +27,12 @@ export function mountIntro(host: HTMLElement): () => void {
     host.dispatchEvent(new CustomEvent('intro:dismissed'))
   }
 
-  button.addEventListener('click', () => {
+  button.addEventListener('click', (event) => {
+    event.stopPropagation()
     if (leaving) return
     leaving = true
     button.disabled = true
     intro.classList.add('intro--leaving')
-    // Retain a blank dark stage; the next screen is intentionally not implemented.
     fallback = setTimeout(finish, 1000)
   }, { signal: controller.signal })
 

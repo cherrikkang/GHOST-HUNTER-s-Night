@@ -202,3 +202,112 @@ body { min-width: 0; }
   .menu-foreground { transition-duration: 180ms; }
   .menu-button { transition-duration: 0ms; }
 }
+
+/* Shared room shell: all HUD coordinates are independent of the room artwork. */
+.hunt {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  isolation: isolate;
+  opacity: 0;
+  transition: opacity 700ms ease-in-out;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hunt--visible { opacity: 1; }
+.hunt-background {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+}
+.hunt-hud {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.hunt-composition {
+  position: relative;
+  width: min(100vw, 160vh);
+  width: min(100vw, 160dvh);
+  aspect-ratio: 8 / 5;
+  pointer-events: none;
+}
+.hunt-logo {
+  position: absolute;
+  left: 3.1%;
+  top: 4.8%;
+  width: 20.2%;
+  height: auto;
+  pointer-events: none;
+}
+.hunt-button {
+  position: absolute;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  line-height: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  transform-origin: center;
+  transition: transform 200ms ease, filter 200ms ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  /* Each image button defines its own width, keeping expansion at 1.5px/edge. */
+  --hover-scale: 1.012;
+}
+.hunt-button img { display: block; width: 100%; height: auto; pointer-events: none; }
+.hunt-detector { left: 85%; top: 3.4%; width: 12.05%; }
+.hunt-todo { left: 87%; top: 31.2%; width: 7.95%; }
+.hunt-arrow { top: 83.4%; width: 6.05%; aspect-ratio: 1; }
+.hunt-previous { left: 5.9%; }
+.hunt-next { right: 7.9%; }
+.hunt-arrow-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-image: url('/hunt/arrows.png');
+  background-repeat: no-repeat;
+  background-size: 1433.333333% 100%;
+  pointer-events: none;
+}
+.hunt-arrow-art--left { background-position: left center; }
+.hunt-arrow-art--right { background-position: right center; }
+.hunt-location {
+  position: absolute;
+  left: 45.7%;
+  top: 85.8%;
+  width: 8.55%;
+  height: auto;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .hunt-button:not(:disabled):hover { filter: brightness(1.09); transform: scale(var(--hover-scale)); }
+}
+.hunt-button:not(:disabled):active { transform: scale(0.98); filter: brightness(0.96); }
+.hunt-button:focus-visible { outline: 2px solid #c0ffdf; outline-offset: 3px; border-radius: 5px; }
+.hunt-button:disabled { cursor: default; pointer-events: none; }
+
+/* Keep the HUD at the screen edges on portrait displays. There is no wide
+   navigation hitbox: only the two small arrow buttons accept pointer events. */
+@media (max-aspect-ratio: 4 / 5) {
+  .hunt-composition { width: 100%; height: 100%; aspect-ratio: auto; }
+  .hunt-logo { left: 4%; top: 4%; width: min(43vw, 32vh); width: min(43vw, 32dvh); }
+  .hunt-detector { left: auto; right: 4%; top: 4%; width: min(29vw, 22vh); width: min(29vw, 22dvh); }
+  .hunt-todo { left: auto; right: 5%; top: 30%; width: min(21vw, 16vh); width: min(21vw, 16dvh); }
+  .hunt-arrow { top: auto; bottom: 7%; width: min(15vw, 12vh); width: min(15vw, 12dvh); }
+  .hunt-previous { left: 5%; }
+  .hunt-next { right: 5%; }
+  .hunt-location { left: 37%; top: auto; bottom: 6.6%; width: 26%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hunt { transition-duration: 180ms; }
+  .hunt-button { transition-duration: 0ms; }
+}

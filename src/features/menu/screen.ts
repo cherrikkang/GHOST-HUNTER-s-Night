@@ -8,7 +8,7 @@ export const menuItems = [
 export type MenuAction = typeof menuItems[number]['id']
 export type MenuOptions = { onSelect?: (action: MenuAction) => void }
 
-/** Independent hooks for future destinations; no destinations are mounted yet. */
+/** Independent hooks for destinations. Unconnected actions leave the menu intact. */
 export function mountMenu(host: HTMLElement, options: MenuOptions = {}) {
   const controller = new AbortController()
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
@@ -86,6 +86,15 @@ export function mountMenu(host: HTMLElement, options: MenuOptions = {}) {
   })
 
   return {
+    suspend() {
+      ready = false
+      clearTimeout(revealTimer)
+      clearTimeout(signalTimer)
+      glitch?.cancel()
+      foreground.inert = true
+      foreground.setAttribute('aria-hidden', 'true')
+      buttons.forEach(button => { button.disabled = true })
+    },
     async reveal() {
       if (revealed || disposed) return
       revealed = true

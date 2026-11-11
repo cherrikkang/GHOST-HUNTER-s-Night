@@ -1,6 +1,6 @@
 # GHOST HUNTER’s Night
 
-Vite + vanilla TypeScript. The current experience contains the supplied **intro and second menu scene**. Later destination pages, forms, and game features are not mounted.
+Vite + vanilla TypeScript. The current experience contains the supplied **intro → menu → My Room** scenes. Detector contents, to-do contents, other destinations, and game mechanics are not implemented yet.
 
 ## Commands
 
@@ -34,14 +34,28 @@ The layout follows the supplied `2번째 장면` reference: title on the left, s
 
 Button hover uses brightness 1.09 and a centered transform adding 3px to total width (about 1.5px per horizontal edge) over 200ms without changing layout. Pressing slightly shrinks and darkens the button. Touch, keyboard, pointer cursors, and visible keyboard focus are supported.
 
-`mountMenu(host, { onSelect })` accepts a future action callback. The host also emits `menu:select` with detail `hunter-id`, `weapon`, `hunt`, or `archive`. Clicking currently leaves the menu visible; no destination screen is invented.
+`mountMenu(host, { onSelect })` accepts an action callback. The host also emits `menu:select` with detail `hunter-id`, `weapon`, `hunt`, or `archive`. `hunt` now reveals My Room; the other buttons leave the menu visible. `suspend()` disables menu input and stops the signal effect while opening My Room.
+
+## My Room / shared hunting scene
+
+`GO GHOST HUNTING` fades in the provided sharp room background with a separate shared HUD: logo at top left, detector at top right, to-do note on the right, independent arrows at the bottom corners, and the original My Room label at bottom center. The previous menu becomes inert immediately; room controls unlock after the reveal to prevent repeated input during transition. No extra content opens on any room button yet.
+
+All five files in `public/hunt/` are exact copies of supplied PNGs: `my-room.png`, `detector.png`, `todo.png`, `arrows.png`, and `my-room-label.png`. The logo reuses the supplied `public/intro/title-ghosts.png`. No background graphics are flattened together. `arrows.png` is one wide source with transparent space between its ends: two small independently positioned buttons show only its ends using CSS background positioning. No full-width arrow click target exists, and the HUD wrappers use `pointer-events: none` so empty areas remain available for future room interactions.
+
+`src/features/hunt/locations.ts` defines `HuntLocation` and only the supplied `myRoom` entry. `mountHunt().setLocation(next)` preloads a future location's background and label and swaps only those images. Shared logo/button elements and their positions stay intact. Failed loads preserve the current room, and a stale concurrent request cannot replace a newer location. Other locally available artwork is intentionally not added.
+
+`mountHunt(host, { onAction })` and the host's `hunt:action` event provide four independent hooks. Event detail is `{ action: 'detector' | 'todo' | 'previous' | 'next', locationId: 'my-room' }`. Arrows currently emit only; they do not invent another location. Future weapon/ID buttons can be placed in the same HUD composition without changing location data; neither is shown now.
+
+Hover brightens only the hovered button and adds 3px to its total width with a 200ms centered transform; a ResizeObserver keeps the expansion at about 1.5px per side at all sizes. Pressing slightly shrinks/darkens the button. Keyboard focus and touch activation are supported. On portrait screens the HUD stays near screen edges with independent, proportional image sizing; no buttons overlap or require scrolling.
 
 ## Structure
 
 - `src/main.ts`: current entry point.
 - `src/features/intro/screen.ts`: isolated intro lifecycle and dismissal.
 - `src/features/menu/screen.ts`: menu reveal lifecycle, action hooks, signal effects.
-- `src/styles.css`: intro/menu styles and proportional layouts.
+- `src/features/hunt/screen.ts`: shared room HUD, reveal, location updates, action hooks.
+- `src/features/hunt/locations.ts`: location-specific artwork configuration.
+- `src/styles.css`: intro/menu/hunt styles and proportional layouts.
 - `src/features/id-card/`, `src/core/`: previous modules retained but not mounted/imported by the intro.
 
 ## Restore the previous experiment

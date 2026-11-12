@@ -1,0 +1,13 @@
+WaterTouch hand-tracking assets
+
+MediaPipe Tasks Vision 1.2.3, Google / MediaPipe authors (Apache-2.0).
+The wasm/ files are unmodified copies from @mediapipe/tasks-vision@1.2.3.
+https://github.com/google-ai-edge/mediapipe
+https://www.npmjs.com/package/@mediapipe/tasks-vision/v/1.2.3
+
+hand_landmarker.task: Google MediaPipe Hand Landmarker, float16 version 1.
+https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker
+
+Model inference runs locally in a worker. No camera images are uploaded.
+See LICENSE.txt for MediaPipe's license and third-party notices.

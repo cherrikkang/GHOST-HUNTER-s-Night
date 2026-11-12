@@ -76,6 +76,20 @@ One recursive timeout generates 1–4 copies of the provided ghost PNG every 600
 
 Back clears all signals, sprite nodes, vibration, entrance/fade animations and pending timers, and restores the retained room with focus on its detector button. Blur/hidden tabs also stop signals. A shared detail-screen lock prevents opening the memo and detector simultaneously. Reduced-motion preferences remove the slide/tremble/float while retaining readable ghost signals. No audio or physical vibration is used.
 
+## My Room fingertip capture
+
+Only My Room mounts active ghosts and camera controls. `public/hunt/my-room-ghost.png` is the supplied 509×426 transparent PNG, copied byte-for-byte. Up to three sprites fade in over 1s, vary in size/mirroring/angle, and float gently. Placement reserves the entire rotated sprite plus movement margin and excludes measured logo, detector, to-do, label, arrows and camera controls. Small screens may show fewer than three if space is insufficient. Capturing a ghost schedules a replacement after 2–4s; a failed placement retries at 500ms intervals. Resizing and changing help text recheck exclusion zones.
+
+Click **손으로 유령 잡기 시작** to request video-only permission and start a single-hand MediaPipe Hand Landmarker (1.2.3) worker, using the local model/WASM in `public/hand-tracking/`. The video remains invisible; no user image or skeleton is displayed. Frames stay in-browser and are not stored or uploaded. CPU inference processes one transferred ImageBitmap at a time, at most every 50ms. The small glowing green cursor follows mirrored landmark 8, with virtual object-fit:cover crop correction and exponential smoothing. Missing/off-screen/stale tips hide it and reset contact.
+
+Touching an alpha-opaque part of a ghost for 150ms captures it without a pinch/press gesture. The hit test reverses translation, rotation and horizontal flip, then samples the source PNG alpha (threshold 80/255); transparent margins do not count. A captured sprite immediately stops accepting hits, brightens/shrinks/fades over 300ms, and is removed. Ghosts and cursor do not intercept mouse clicks. No score, collection or sound was added.
+
+Moving rooms or opening either detail screen immediately cancels camera/model work, stops actual media tracks, terminates the worker, clears contact/ghosts/respawn schedules and cancels the field animation. Back/return to My Room restores ghosts and an idle start button, never automatically restarting the camera. Tab hiding/page exit also stops tracking. Stop/retry, permission refusal, missing camera, camera-use errors and model failure have Korean messages. Camera requires HTTPS or localhost.
+
+Capture implementation: `src/features/hunt/my-room-capture.ts` and `.css`; coordinate/alpha geometry: `capture-geometry.ts`; worker: `capture.worker.ts`. Unit check: `node tests/capture-geometry.mjs` (Node 22.18+). A pre-change restore point is commit `d94caaf0845ec94d28bad311e50b2e5e26a88515`.
+
+Validation: production build and alpha/mirror/rotation geometry tests pass. Chrome tests use an official hand photo as a simulated stream to run the **real local Hand Landmarker**, then inject synthetic fingertip coordinates to verify direction, alpha-margin rejection, dwell capture, respawn, permission errors and room/detail cleanup. Prior detector/todo/room-cycle regression tests pass. This is not a physical webcam gesture test: live-user accuracy under real lighting/occlusion still requires manual verification. Reduced motion stops idle floating while retaining fades.
+
 ## Structure
 
 - `src/main.ts`: current entry point.

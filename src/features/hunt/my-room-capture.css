@@ -1,0 +1,19 @@
+.room-capture-layer{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+.room-ghost{position:absolute;left:0;top:0;transform-origin:center;pointer-events:none;will-change:transform,opacity}
+.room-ghost img{display:block;width:100%;height:100%;pointer-events:none;user-select:none;-webkit-user-drag:none}
+.room-ghost.is-captured img{animation:room-ghost-caught 300ms ease-out both}
+@keyframes room-ghost-caught{0%{filter:brightness(1);transform:scale(1);opacity:1}25%{filter:brightness(1.65);transform:scale(.97);opacity:1}100%{filter:brightness(1.2);transform:scale(.82);opacity:0}}
+.room-capture-controls{position:absolute;left:max(3%,12px);top:29%;z-index:4;width:min(245px,55vw);padding:10px 11px;border:1px solid #bbf2a45e;border-radius:5px;background:#09152cc9;color:#f1ffe6;pointer-events:auto;font-family:Arial,'Apple SD Gothic Neo',sans-serif}
+.room-capture-controls button{max-width:100%;padding:7px 10px;border:1px solid #b5e99b;border-radius:4px;background:#d0f5a9;color:#13252b;font:600 12px/1.4 Arial,'Apple SD Gothic Neo',sans-serif;cursor:pointer;transition:filter .2s,transform .2s}
+.room-capture-controls button:hover:not(:disabled){filter:brightness(1.07);transform:scale(1.012)}
+.room-capture-controls button:active:not(:disabled){transform:scale(.98)}
+.room-capture-controls button:disabled{opacity:.65;cursor:wait}
+.room-capture-controls button:focus-visible{outline:2px solid white;outline-offset:3px}
+.room-capture-controls p{margin:7px 0 0;font-size:11px;line-height:1.5;word-break:keep-all}
+.room-capture-note{color:#d3dddc}
+.room-capture-state{color:#e2ffb8}
+.room-capture-video{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;clip-path:inset(50%)}
+.room-capture-aim{position:absolute;left:0;top:0;z-index:5;width:9px;height:9px;margin:-4.5px;border:1px solid #eaffc2;border-radius:50%;background:#c4fa8b;box-shadow:0 0 7px 2px #b7ff7b88;pointer-events:none;will-change:transform}
+@media(max-width:500px){.room-capture-controls{padding:8px;width:min(208px,57vw);top:28%}.room-capture-controls button{font-size:11px;padding:6px}.room-capture-controls p{font-size:10px}}
+@media(max-height:460px){.room-capture-controls{top:35%;width:200px;padding:7px}.room-capture-controls p{font-size:10px;margin-top:4px}.room-capture-controls button{font-size:11px;padding:5px}}
+@media(prefers-reduced-motion:reduce){.room-capture-controls button{transition:none}.room-ghost.is-captured img{animation-name:room-ghost-caught}}

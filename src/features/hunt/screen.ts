@@ -1,4 +1,5 @@
 import { huntLocations, myRoom, type HuntLocation } from './locations'
+import { mountMyRoomCapture } from './my-room-capture'
 
 export type HuntAction = 'detector' | 'todo' | 'previous' | 'next'
 export type HuntActionDetail = { action: HuntAction; locationId: string }
@@ -27,6 +28,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     </main>`
   const scene = host.querySelector<HTMLElement>('.hunt')!
   const hud = host.querySelector<HTMLElement>('.hunt-hud')!
+  const capture = mountMyRoomCapture(scene)
   const backgrounds = [...host.querySelectorAll<HTMLImageElement>('.hunt-background')]
   const labels = [...host.querySelectorAll<HTMLImageElement>('.hunt-location-image')]
   const buttons = [...host.querySelectorAll<HTMLButtonElement>('.hunt-button')]
@@ -71,6 +73,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
 
   const changeLocation = async (next: HuntLocation, epoch: number): Promise<void> => {
     if (disposed || suspended || epoch !== navigationEpoch || next.id === location.id) return
+    capture.deactivate()
     scene.dataset.transitioning = 'true'
     try {
       await preload(next)
@@ -124,9 +127,13 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       location = next
       scene.dataset.locationId = next.id
       scene.setAttribute('aria-label', `유령 사냥 — ${next.name}`)
+      if (ready && next.id === myRoom.id) capture.activate()
       host.dispatchEvent(new CustomEvent('hunt:locationchange', { detail: { locationId: next.id, name: next.name } }))
     } finally {
-      if (!disposed && epoch === navigationEpoch) scene.dataset.transitioning = 'false'
+      if (!disposed && epoch === navigationEpoch) {
+        scene.dataset.transitioning = 'false'
+        if (ready && !suspended && location.id === myRoom.id) capture.activate()
+      }
     }
   }
 
@@ -142,6 +149,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   const enable = () => {
     if (disposed || ready) return
     ready = true
+    if (location.id === myRoom.id) capture.activate()
     clearTimeout(revealTimer)
     hud.inert = false
     hud.removeAttribute('aria-hidden')
@@ -161,6 +169,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       action: button.dataset.action as HuntAction,
       locationId: location.id,
     }
+    capture.deactivate()
     options.onAction?.(detail)
     host.dispatchEvent(new CustomEvent<HuntActionDetail>('hunt:action', { detail }))
     if (detail.action === 'previous' || detail.action === 'next') {
@@ -175,6 +184,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
 
   return {
     suspend() {
+      capture.deactivate()
       // Freeze the last displayed location when opening a detail screen, even
       // if rapid arrow inputs have left a transition or queued moves pending.
       suspended = true
@@ -192,6 +202,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     resume(focusAction: 'detector' | 'todo' = 'todo') {
       if (disposed) return
       suspended = false
+      if (location.id === myRoom.id) capture.activate()
       hud.inert = false
       hud.removeAttribute('aria-hidden')
       buttons.forEach(button => { button.disabled = false })
@@ -220,6 +231,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     },
     dispose() {
       disposed = true
+      capture.dispose()
       controller.abort()
       buttonSizes.disconnect()
       clearTimeout(revealTimer)

@@ -22,14 +22,14 @@ export function mountHunterId(host: HTMLElement, options: Options) {
         <div class="hunter-id-position"><div class="hunter-id-float"><div class="hunter-id-turn">
           <div class="hunter-id-front">
             <div class="hunter-id-card" hidden>
-              <img class="hunter-id-card-art" src="/hunter-id/card.png" width="1406" height="876" alt="LICENSED TO HUNT. Authorized to explore all haunted areas. Valid until sunrise." draggable="false" />
+              <img class="hunter-id-card-art" src="/hunter-id/card.png" width="1589" height="990" alt="LICENSED TO HUNT. Authorized to explore all haunted areas. Valid until sunrise." draggable="false" />
               <input class="hunter-id-field hunter-id-field--name" name="name" aria-label="NAME — 이름" maxlength="12" autocomplete="off" spellcheck="false" />
               <input class="hunter-id-field hunter-id-field--birth" name="birth" aria-label="BIRTH — 생일 YYYY-MM-DD" maxlength="10" inputmode="numeric" autocomplete="off" spellcheck="false" />
               <input class="hunter-id-field hunter-id-field--codename" name="codename" aria-label="CODENAME — 코드네임" maxlength="12" autocomplete="off" spellcheck="false" />
               <input class="hunter-id-field hunter-id-field--fear" name="fear" aria-label="FEAR LEVEL — 무서움 레벨 0부터 100" maxlength="3" inputmode="numeric" autocomplete="off" />
               <button class="hunter-id-photo" type="button" aria-label="사진 등록 또는 교체"><img hidden alt="등록한 헌터 사진" /></button>
             </div>
-            <img class="hunter-id-case" src="/hunter-id/case.png" width="1334" height="1020" alt="GhostHunter 카드 케이스" draggable="false" />
+            <img class="hunter-id-case" src="/hunter-id/case.png" width="1434" height="1097" alt="GhostHunter 카드 케이스" draggable="false" />
           </div>
           <div class="hunter-id-reverse" aria-hidden="true"></div>
         </div></div></div>

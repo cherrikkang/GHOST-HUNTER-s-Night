@@ -1,0 +1,4 @@
+/* Reuse the original paper/unchecked fourth box, shifted by one 152px row.
+   Only the red third tick's footprint is covered; text and other checks stay original. */
+.todo-energy-unchecked{position:absolute;inset:0;pointer-events:none;clip-path:polygon(7.32797% 38.69097%,8.84718% 38.85667%,9.83021% 42.25352%,10.90259% 44.15907%,16.26452% 38.69097%,17.42627% 39.60232%,11.61752% 46.14747%,10.54513% 46.47887%,8.84718% 44.32477%,7.41734% 40.84507%)}
+.todo-paper-sample{display:block;width:100%;height:auto;transform:translateY(-12.5932063%);pointer-events:none}

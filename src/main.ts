@@ -15,7 +15,7 @@ const huntHost = document.querySelector<HTMLElement>('#hunt-screen')!
 const todoHost = document.querySelector<HTMLElement>('#todo-screen')!
 let openingSlush=false
 const slush=mountSlush(document.querySelector<HTMLElement>('#slush-screen')!,{
-  onBeforeClose:()=>{todoHost.hidden=false},
+  onBeforeClose:()=>{todo.setEnergyComplete(slush.isComplete());todoHost.hidden=false},
   onClosed:complete=>{if(disposed)return;openingSlush=false;todo.setEnergyComplete(complete);todo.resume()},
 })
 const todo = mountTodo(todoHost, {

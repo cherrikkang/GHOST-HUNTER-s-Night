@@ -1,10 +1,12 @@
+import './check.css'
+
 type TodoOptions = {
   onBeforeClose: () => void
   onClosed: () => void
   onEnergyDrink?: () => Promise<void>
 }
 
-/** A dedicated scene, shared by all rooms; the memo is one unmodified image. */
+/** Shared scene; the original third tick is uncovered only after completion. */
 export function mountTodo(host: HTMLElement, options: TodoOptions) {
   const controller = new AbortController()
   host.innerHTML = `
@@ -15,6 +17,13 @@ export function mountTodo(host: HTMLElement, options: TodoOptions) {
         <button class="todo-back" type="button" aria-label="Back — 이전 장소로 돌아가기" disabled><img src="/todo/back.png" width="160" height="174" alt="" draggable="false" /></button>
       </div>
     </section>`
+  const sheet = host.querySelector<HTMLElement>('.todo-note-sheet')!
+  const unchecked = document.createElement('div')
+  unchecked.className='todo-energy-unchecked'
+  unchecked.setAttribute('aria-hidden','true')
+  unchecked.innerHTML='<img class="todo-paper-sample" src="/todo/note.png" alt="" draggable="false" />'
+  sheet.insertBefore(unchecked,sheet.querySelector('.todo-energy'))
+  const note = host.querySelector<HTMLImageElement>('.todo-note')!
   const scene = host.querySelector<HTMLElement>('.todo-detail')!
   const back = host.querySelector<HTMLButtonElement>('.todo-back')!
   const energy = host.querySelector<HTMLButtonElement>('.todo-energy')!
@@ -78,7 +87,11 @@ export function mountTodo(host: HTMLElement, options: TodoOptions) {
   return {
     suspend(){state='suspended';scene.dataset.state=state;scene.inert=true;back.disabled=energy.disabled=true},
     resume(){if(disposed)return;state='open';scene.dataset.state=state;scene.inert=false;back.disabled=energy.disabled=false;energy.focus({preventScroll:true})},
-    setEnergyComplete(complete:boolean){energy.dataset.complete=String(complete);energy.setAttribute('aria-label',complete?'3. Drink an energy drink — 완료. 슬러시 화면 다시 열기':'3. Drink an energy drink — 슬러시 마시기 열기')},
+    setEnergyComplete(complete:boolean){
+      energy.dataset.complete=String(complete);unchecked.hidden=complete
+      energy.setAttribute('aria-label',complete?'3. Drink an energy drink — 완료. 슬러시 화면 다시 열기':'3. Drink an energy drink — 미완료. 슬러시 마시기 열기')
+      note.alt=`To do list. Completed: 1. Watch Ghostbusters! 2. Check if my ghost detector works. 3. Drink an energy drink: ${complete?'completed':'not completed'}. 4. Start ghost hunting at 9 PM: not completed. P.S. DON'T FALL ASLEEP!!!`
+    },
     open(): Promise<void> {
       if (disposed || state === 'open') return Promise.resolve()
       if (state === 'opening') return opening!

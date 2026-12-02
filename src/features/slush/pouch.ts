@@ -6,6 +6,7 @@ export class SlushPouch {
   private liquid=document.createElement('canvas')
   private pending:Promise<void>|undefined
   private loaded=false
+  private hitAlpha:Uint8ClampedArray|undefined
   private canvas:HTMLCanvasElement
   readonly width=1036
   readonly height=1718
@@ -16,6 +17,10 @@ export class SlushPouch {
     this.empty.src='/slush/empty.png';this.material.src='/slush/material.png';this.content.src='/slush/content.png'
   }
   get canDrain(){return this.loaded}
+  contains(u:number,v:number){
+    if(!this.hitAlpha||u<0||v<0||u>=1||v>=1)return false
+    return this.hitAlpha[(Math.floor(v*this.height)*this.width+Math.floor(u*this.width))*4+3]!>40
+  }
   load(){
     if(!this.pending)this.pending=Promise.all([this.empty.decode(),this.material.decode(),this.content.decode()]).then(()=>{
       if([this.empty,this.material].some(image=>image.naturalWidth!==this.width||image.naturalHeight!==this.height))throw Error('파우치 외피와 재질의 좌표가 일치하지 않습니다.')
@@ -29,6 +34,7 @@ export class SlushPouch {
     const emptyCtx=original.getContext('2d',{willReadFrequently:true})!,materialCtx=base.getContext('2d',{willReadFrequently:true})!,maskCtx=fixed.getContext('2d')!,liquidCtx=this.liquid.getContext('2d')!
     emptyCtx.drawImage(this.empty,0,0);materialCtx.drawImage(this.material,0,0)
     const empty=emptyCtx.getImageData(0,0,w,h),material=materialCtx.getImageData(0,0,w,h),mask=maskCtx.createImageData(w,h)
+    this.hitAlpha=empty.data
     // These two same-coordinate exports differ only at the supplied print.
     // Preserve those exact original pixels, plus the original yellow straw.
     for(let i=0;i<empty.data.length;i+=4){

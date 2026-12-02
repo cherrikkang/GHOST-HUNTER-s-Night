@@ -1,0 +1,48 @@
+.hunter-id-scene { position:fixed; inset:0; z-index:5; display:grid; place-items:center; isolation:isolate; opacity:0; overflow:hidden; }
+.hunter-id-layout { position:relative; width:min(100vw,160dvh); aspect-ratio:8/5; }
+.hunter-id-position { position:absolute; left:23.6%; top:20.5%; width:48.9%; aspect-ratio:1334/1020; perspective:1400px; }
+.hunter-id-float { width:100%; height:100%; animation:hunter-id-float 4s ease-in-out infinite; }
+.hunter-id-float.is-paused { animation-play-state:paused; }
+.hunter-id-turn { position:relative; width:100%; height:100%; transform-style:preserve-3d; }
+.hunter-id-front,.hunter-id-reverse { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; }
+.hunter-id-front { transform:translateZ(1px); }
+.hunter-id-reverse { transform:rotateY(180deg) translateZ(1px); background:linear-gradient(125deg,#f0e7c9,#c1b18c 52%,#e9dfc1); clip-path:polygon(9% 0,39% 0,39% 3%,74% 4%,82% 7%,91% 5%,100% 10%,100% 84%,91% 91%,39% 91%,25% 98%,14% 100%,4% 95%,0 87%,0 77%,4% 68%,13% 62%,13% 20%,9% 20%); }
+.hunter-id-case { position:absolute; inset:0; width:100%; height:auto; z-index:2; pointer-events:none; user-select:none; }
+/* Original 1406 × 876 artwork fits behind all three case rails. */
+.hunter-id-card { position:absolute; left:34.8%; top:25.5%; width:65.2%; aspect-ratio:1406/876; container-type:inline-size; }
+.hunter-id-card-art { display:block; width:100%; height:auto; pointer-events:none; user-select:none; }
+.hunter-id-field { position:absolute; left:20%; width:36.5%; height:6.3%; margin:0; padding:0 1%; border:0; border-radius:0; outline:0; background:transparent; color:#30144d; font:600 2.8cqw/1.1 'Arial',sans-serif; caret-color:#6826a0; text-overflow:ellipsis; min-width:0; color-scheme:light; }
+.hunter-id-field:focus { background:rgb(255 255 255 / .22); box-shadow:0 1px 0 #58317b; }
+.hunter-id-field[readonly] { cursor:default; }
+.hunter-id-field--name { top:30.6%; }
+.hunter-id-field--birth { top:40.4%; }
+.hunter-id-field--codename { top:50.2%; }
+.hunter-id-field--fear { top:59.9%; }
+.hunter-id-photo { position:absolute; left:61.1%; top:18.95%; width:30.5%; height:62.65%; padding:0; border:0; background:transparent; overflow:hidden; cursor:pointer; }
+.hunter-id-photo img { display:block; width:100%; height:100%; object-fit:cover; object-position:center; pointer-events:none; }
+.hunter-id-photo img[hidden] { display:none; }
+.hunter-id-photo:focus-visible { outline:2px solid white; outline-offset:-3px; }
+.hunter-id-photo:disabled { cursor:default; }
+.hunter-id-instruction { position:absolute; left:50%; top:87.5%; transform:translateX(-50%); width:13.5%; display:grid; place-items:center; }
+.hunter-id-prompt { width:100%; height:auto; display:block; }
+.hunter-id-finish { width:100%; padding:0; border:0; background:transparent; cursor:pointer; transition:filter .2s,transform .2s; }
+.hunter-id-finish img { width:100%; height:auto; display:block; pointer-events:none; }
+.hunter-id-finish:not(:disabled):hover { filter:brightness(1.1); transform:scale(1.01); }
+.hunter-id-finish:not(:disabled):active { transform:scale(.98); }
+.hunter-id-edit { margin:0; padding:7px 14px; border:1px solid #ccbfa3; background:#e8dec4; color:#352041; font-size:14px; cursor:pointer; }
+.hunter-id-message { position:absolute; left:20%; right:20%; top:94%; margin:0; text-align:center; color:#fff8dd; font-size:14px; text-shadow:0 2px 3px #000; }
+.hunter-id-back { position:absolute; left:5.9%; top:83.4%; width:5.5556%; border:0; background:transparent; padding:0; cursor:pointer; transition:filter .2s,transform .2s; }
+.hunter-id-back img { display:block; width:100%; height:auto; pointer-events:none; }
+.hunter-id-back:not(:disabled):hover { filter:brightness(1.09); transform:scale(var(--hover-scale,1.02)); }
+.hunter-id-back:not(:disabled):active { transform:scale(.98); }
+.hunter-id-back:focus-visible,.hunter-id-finish:focus-visible,.hunter-id-edit:focus-visible { outline:2px solid #c0ffdf; outline-offset:3px; }
+.hunter-id-scene [hidden] { display:none !important; }
+@keyframes hunter-id-float { 0%,100% { transform:translateY(-5px); } 50% { transform:translateY(5px); } }
+@media(max-aspect-ratio:4/5) {
+ .hunter-id-layout { width:100%; height:100%; aspect-ratio:auto; }
+ .hunter-id-position { left:3%; top:50%; width:94%; transform:translateY(-60%); }
+ .hunter-id-instruction { top:auto; bottom:20%; width:min(70vw,388px); }
+ .hunter-id-back { left:5%; top:auto; bottom:5%; width:min(15vw,12dvh); }
+ .hunter-id-message { left:8%; right:8%; top:auto; bottom:12%; }
+}
+@media(prefers-reduced-motion:reduce) { .hunter-id-float { animation:none; } }

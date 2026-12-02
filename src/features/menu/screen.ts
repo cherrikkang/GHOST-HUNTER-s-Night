@@ -95,6 +95,11 @@ export function mountMenu(host: HTMLElement, options: MenuOptions = {}) {
       foreground.setAttribute('aria-hidden', 'true')
       buttons.forEach(button => { button.disabled = true })
     },
+    resume(action?: MenuAction) {
+      if (disposed) return
+      enable()
+      if (action) buttons.find(button => button.dataset.action === action)?.focus({preventScroll:true})
+    },
     async reveal() {
       if (revealed || disposed) return
       revealed = true

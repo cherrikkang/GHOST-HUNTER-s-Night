@@ -64,12 +64,13 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   function spawn(now:number) {
     if(!active||!alpha||ghosts.length>=3||captureProgress.count>=captureProgress.target)return false
     const avoid=reserved(),w=innerWidth,h=innerHeight,r=roomView()
+    if(!siteBag.length)siteBag=sites.map((_,i)=>i).sort(()=>Math.random()-.5)
+    const candidates=[...new Set([...siteBag,...sites.map((_,i)=>i)])]
     for(let attempt=0;attempt<80;attempt++){
-      if(!siteBag.some(i=>!ghosts.some(g=>g.site===i&&g.caught===null)))siteBag=sites.map((_,i)=>i).sort(()=>Math.random()-.5)
-      const index=siteBag.find(i=>!ghosts.some(g=>g.site===i&&g.caught===null))!,site=sites[index]!
+      const index=candidates[attempt%candidates.length]!,site=sites[index]!
       if(ghosts.some(g=>g.site===index&&g.caught===null))continue
       const size=Math.min(r.w*site.size,w*.13)
-      const ghost:Ghost={group:document.createElement('div'),occluder:foreground.cloneNode(true) as HTMLElement,expires:now+10000+Math.random()*4000,site:index,duration:800+Math.random()*400,x:r.left+r.w*(site.x+(Math.random()-.5)*.012),y:r.top+r.h*(site.y+(Math.random()-.5)*.008),width:size,height:size*image.naturalHeight/image.naturalWidth,rotation:site.rotation+(Math.random()-.5)*.12,flip:site.flip,node:document.createElement('div'),born:now,phase:Math.random()*Math.PI*2,contact:0,caught:null}
+      const ghost:Ghost={group:document.createElement('div'),occluder:foreground.cloneNode(true) as HTMLElement,expires:now+10000+Math.random()*4000,site:index,duration:800+Math.random()*400,x:r.left+r.w*(site.x+(Math.random()-.5)*.012),y:r.top+r.h*(site.y+(w/h<.8&&index===0?.035:0)+(Math.random()-.5)*.008),width:size,height:size*image.naturalHeight/image.naturalWidth,rotation:site.rotation+(Math.random()-.5)*.12,flip:site.flip,node:document.createElement('div'),born:now,phase:Math.random()*Math.PI*2,contact:0,caught:null}
       const box=ghostBounds(ghost,11)
       if(box.left<14||box.top<14||box.right>w-14||box.bottom>h-14||avoid.some(r=>overlaps(box,r))||ghosts.some(other=>overlaps(box,ghostBounds(other,18))))continue
       ghost.node.className='room-ghost';ghost.node.style.width=`${ghost.width}px`;ghost.node.style.height=`${ghost.height}px`;ghost.node.style.opacity='0'

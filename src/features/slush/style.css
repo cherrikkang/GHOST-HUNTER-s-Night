@@ -1,7 +1,7 @@
 .slush-detail{position:fixed;inset:0;z-index:5;display:grid;place-items:center;isolation:isolate;opacity:0;user-select:none}
 .slush-background{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
 .slush-composition{position:relative;width:min(100vw,160dvh);aspect-ratio:8/5}
-.slush-pouch-position{position:absolute;left:50%;top:47%;height:70%;aspect-ratio:1053/1743;transform:translate(-50%,-50%) rotate(8deg);pointer-events:none}
+.slush-pouch-position{position:absolute;left:50%;top:47%;height:70%;aspect-ratio:1036/1718;transform:translate(-50%,-50%) rotate(8deg);pointer-events:none}
 .slush-pouch-feedback,.slush-pouch{display:block;width:100%;height:100%}
 .slush-prompt{position:absolute;left:28%;bottom:10.2%;width:44.2%;height:auto;pointer-events:none}
 .slush-back{position:absolute;left:5.9%;top:83.4%;width:5.5556%;padding:0;border:0;background:transparent;line-height:0;cursor:pointer;transition:filter .2s,transform .2s}

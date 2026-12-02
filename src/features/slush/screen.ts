@@ -13,7 +13,7 @@ export function mountSlush(host:HTMLElement,options:Options){
   host.innerHTML=`<section class="slush-detail" role="dialog" aria-modal="true" aria-label="슬러시 마시기" data-state="closed">
     <img class="slush-background" src="/todo/background.png" alt="" draggable="false">
     <div class="slush-composition">
-      <div class="slush-pouch-position"><div class="slush-pouch-feedback"><canvas class="slush-pouch" width="1053" height="1743" role="img" aria-label="가득 찬 슬러시 파우치"></canvas></div></div>
+      <div class="slush-pouch-position"><div class="slush-pouch-feedback"><canvas class="slush-pouch" width="1036" height="1718" role="img" aria-label="가득 찬 슬러시 파우치"></canvas></div></div>
       <img class="slush-prompt" src="/slush/prompt.png" alt="Make a fist and shake it up and down to chug your energy drink!" draggable="false">
       <button class="slush-back" type="button" aria-label="Back — 투두리스트로 돌아가기" disabled><img src="/todo/back.png" alt="" draggable="false"></button>
       <div class="slush-controls"><button class="slush-start" type="button">카메라 시작</button><button class="slush-stop" type="button" hidden>카메라 끄기</button><p class="slush-state" role="status" aria-live="polite">주먹을 쥐고 위아래로 흔들어주세요.</p><p class="slush-progress"></p><p class="slush-privacy">영상은 표시·저장·전송하지 않아요.</p></div>
@@ -140,8 +140,7 @@ export function mountSlush(host:HTMLElement,options:Options){
           remaining=1-drinks/10;pouch.draw(remaining);updateUI();host.hidden=false;scene.style.opacity='0';lastTick=performance.now();raf=requestAnimationFrame(tick)
           await fade(0,1);if(disposed)return
           state='open';scene.dataset.state=state;scene.inert=false;back.disabled=false;back.focus({preventScroll:true})
-          if(!pouch.canDrain)say('내용물 분리 이미지가 필요해요. 현재는 원본 미리보기예요.')
-          else if(drinks<10)say('카메라 시작을 누르고, 주먹을 위아래로 흔들어주세요.')
+          if(drinks<10)say('카메라 시작을 누르고, 주먹을 위아래로 흔들어주세요.')
         }catch(error){stopCamera();cancelAnimationFrame(raf);state='closed';scene.dataset.state=state;host.hidden=true;throw error}
       })();return opening
     },

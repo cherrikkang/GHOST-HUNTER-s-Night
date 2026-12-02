@@ -5,10 +5,11 @@ import { mountHunt } from './features/hunt/screen'
 import { mountTodo } from './features/todo/screen'
 import { mountDetector } from './features/detector/screen'
 import { mountSlush } from './features/slush/screen'
+import { mountWeapons } from './features/weapons/screen'
 import { mountHunterId } from './features/hunter-id/screen'
 
 const app = document.querySelector<HTMLElement>('#app')!
-app.innerHTML = '<div id="menu-screen"></div><div id="intro-screen"></div><div id="hunt-screen" hidden></div><div id="todo-screen" hidden></div><div id="detector-screen" hidden></div><div id="slush-screen" hidden></div><div id="hunter-id-screen" hidden></div>'
+app.innerHTML = '<div id="menu-screen"></div><div id="intro-screen"></div><div id="hunt-screen" hidden></div><div id="todo-screen" hidden></div><div id="detector-screen" hidden></div><div id="slush-screen" hidden></div><div id="hunter-id-screen" hidden></div><div id="weapons-screen" hidden></div>'
 let openingHunt = false
 let showingDetail = false
 let disposed = false
@@ -67,8 +68,17 @@ const hunterId=mountHunterId(document.querySelector<HTMLElement>('#hunter-id-scr
   onBeforeClose:()=>{if(idOrigin==='hunt')huntHost.hidden=false;else menuHost.hidden=false},
   onClosed:()=>{if(disposed)return;openingId=false;if(idOrigin==='hunt'){showingDetail=false;hunt.resume('id')}else menu.resume('hunter-id')},
 })
+let openingWeapons=false
+const weaponScreen=mountWeapons(document.querySelector<HTMLElement>('#weapons-screen')!,{onBeforeClose:()=>{menuHost.hidden=false},onClosed:()=>{if(disposed)return;openingWeapons=false;menu.resume('weapon')}})
 const menu = mountMenu(menuHost, {
   onSelect: async (action) => {
+    if(openingWeapons)return
+    if(action==='weapon'){
+      if(openingId||openingHunt)return
+      openingWeapons=true;menu.suspend()
+      try{await weaponScreen.open();if(!disposed)menuHost.hidden=true}catch{openingWeapons=false;if(!disposed)menu.resume('weapon')}
+      return
+    }
     if(action==='hunter-id'){
       if(openingId||openingHunt)return
       idOrigin='menu';openingId=true;menu.suspend()
@@ -132,5 +142,6 @@ const cleanup = () => {
   detector.dispose()
   slush.dispose()
   hunterId.dispose()
+  weaponScreen.dispose()
 }
 if(import.meta.hot)import.meta.hot.dispose(cleanup)

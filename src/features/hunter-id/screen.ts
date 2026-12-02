@@ -2,19 +2,13 @@ import './style.css'
 
 type Options = { onBeforeClose: () => void; onClosed: () => void }
 type Draft = { name: string; birth: string; codename: string; fear: string; photo: string; issued: boolean; inserted: boolean }
-const storageKey = 'ghost-hunters-night:hunter-id:v1'
-
-/** Photo and personal data stay in this tab's session storage, never on a server. */
+/** Keep this page's draft in memory: menu visits preserve it; reload starts fresh. */
 export function mountHunterId(host: HTMLElement, options: Options) {
   const abort = new AbortController()
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
-  let draft: Draft = { name: '', birth: '', codename: '', fear: '', photo: '', issued: false, inserted: false }
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null')
-    if (saved && ['name','birth','codename','fear','photo'].every(key => typeof saved[key] === 'string')) {
-      draft = { ...draft, name:saved.name.slice(0,12), birth:saved.birth.slice(0,10), codename:saved.codename.slice(0,12), fear:saved.fear.slice(0,3), photo:/^data:image\/(jpeg|png|webp);base64,/.test(saved.photo)?saved.photo:'', issued:saved.issued===true, inserted:saved.inserted===true }
-    }
-  } catch { /* Storage may be unavailable; keep the same in-memory draft. */ }
+  const draft: Draft = { name: '', birth: '', codename: '', fear: '', photo: '', issued: false, inserted: false }
+  // Remove only the previous version's persisted ID data; other game state stays intact.
+  try { sessionStorage.removeItem('ghost-hunters-night:hunter-id:v1') } catch { /* Storage may be blocked. */ }
   host.innerHTML = `
     <section class="hunter-id-scene" role="dialog" aria-modal="true" aria-label="고스트헌터 ID 카드 발급" inert>
       <img class="intro-room" src="/intro/room.png" alt="" width="2880" height="1800" draggable="false" />
@@ -52,7 +46,6 @@ export function mountHunterId(host: HTMLElement, options: Options) {
   let epoch=0, photoEpoch=0, fadeAnimation:Animation|undefined, slide:Animation|undefined, spin:Animation|undefined
   let delayTimer:ReturnType<typeof setTimeout>|undefined, focusTimer:ReturnType<typeof setTimeout>|undefined
   let releaseDelay:(()=>void)|undefined
-  const save=()=>{try{sessionStorage.setItem(storageKey,JSON.stringify(draft))}catch{/* Retain in-memory data if this browser blocks storage. */}}
   const pauseFloat=()=>float.classList.toggle('is-paused',state==='closed'||spinning||choosing||loadingPhoto||inputs.includes(document.activeElement as HTMLInputElement)||document.activeElement===photo)
   const sync=()=>{
     const filled=!!draft.photo&&inputs.every(input=>input.value.trim().length>0)
@@ -71,7 +64,7 @@ export function mountHunterId(host: HTMLElement, options: Options) {
         input.value=digits.slice(0,4)+(digits.length>4?'-'+digits.slice(4,6):'')+(digits.length>6?'-'+digits.slice(6):'')
       }
       draft[input.name as 'name'|'birth'|'codename'|'fear']=input.value
-      message.textContent='';save();sync()
+      message.textContent='';sync()
     },{signal:abort.signal})
   })
   if(draft.photo){photoImage.src=draft.photo;photoImage.hidden=false}
@@ -95,7 +88,7 @@ export function mountHunterId(host: HTMLElement, options: Options) {
       const ratio=Math.min(1,900/Math.max(image.naturalWidth,image.naturalHeight))
       const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(image.naturalHeight*ratio))
       const context=canvas.getContext('2d')!;context.drawImage(image,0,0,canvas.width,canvas.height)
-      draft.photo=canvas.toDataURL('image/jpeg',.88);photoImage.src=draft.photo;photoImage.hidden=false;save()
+      draft.photo=canvas.toDataURL('image/jpeg',.88);photoImage.src=draft.photo;photoImage.hidden=false
     }catch(error){if(!disposed&&token===photoEpoch)message.textContent=error instanceof Error&&error.message.includes('선택')?error.message:'사진을 열지 못했어요. PNG 또는 JPG 파일로 다시 선택해 주세요.'}
     finally{URL.revokeObjectURL(url);if(token===photoEpoch){loadingPhoto=false;sync()}}
   },{signal:abort.signal})
@@ -118,10 +111,10 @@ export function mountHunterId(host: HTMLElement, options: Options) {
     spin=turn.animate([{transform:'rotateY(0deg)'},{transform:'rotateY(360deg)'}],{duration:motion.matches?0:2000,easing:'cubic-bezier(.45,0,.25,1)',fill:'both'})
     await spin.finished.catch(()=>undefined)
     if(disposed)return
-    spin.cancel();spin=undefined;spinning=false;draft.issued=true;draft.inserted=true;save();scene.inert=false;sync()
+    spin.cancel();spin=undefined;spinning=false;draft.issued=true;draft.inserted=true;scene.inert=false;sync()
     message.textContent='발급 완료';edit.focus({preventScroll:true})
   },{signal:abort.signal})
-  edit.addEventListener('click',()=>{if(spinning||state!=='open')return;draft.issued=false;save();message.textContent='';sync();inputs[0]!.focus({preventScroll:true})},{signal:abort.signal})
+  edit.addEventListener('click',()=>{if(spinning||state!=='open')return;draft.issued=false;message.textContent='';sync();inputs[0]!.focus({preventScroll:true})},{signal:abort.signal})
   const fade=async(from:number,to:number)=>{
     fadeAnimation=scene.animate([{opacity:from},{opacity:to}],{duration:motion.matches?0:300,easing:'ease-in-out',fill:'both'})
     await fadeAnimation.finished.catch(()=>undefined)
@@ -162,7 +155,7 @@ export function mountHunterId(host: HTMLElement, options: Options) {
           slide=card.animate([{transform:`translateX(${distance}px)`},{transform:'translateX(0)'}],{duration:motion.matches?0:1000,easing:'cubic-bezier(.2,.75,.25,1)',fill:'both'})
           await slide.finished.catch(()=>undefined)
           if(disposed||token!==epoch)return
-          slide.cancel();slide=undefined;draft.inserted=true;save()
+          slide.cancel();slide=undefined;draft.inserted=true
         }
         await entrance
         if(disposed||token!==epoch)return

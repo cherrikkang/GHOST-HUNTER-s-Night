@@ -6,8 +6,8 @@ export const furniture: Point[][] = [
 ]
 export const sites = [
  {x:.51,y:.265,size:.085,dx:-.075,dy:0,rotation:-.5,flip:-1},
- {x:.35,y:.48,size:.09,dx:0,dy:.09,rotation:.1,flip:1},
- {x:.262,y:.663,size:.11,dx:0,dy:.105,rotation:.2,flip:1},
+ {x:.432,y:.48,size:.09,dx:0,dy:.09,rotation:.1,flip:1},
+ {x:.262,y:.65,size:.11,dx:0,dy:.105,rotation:.2,flip:1},
  {x:.78,y:.78,size:.125,dx:0,dy:.055,rotation:-.12,flip:-1},
 ]
 export function roomView(){const scale=Math.max(innerWidth/2880,innerHeight/1800);return {w:2880*scale,h:1800*scale,left:(innerWidth-2880*scale)/2,top:(innerHeight-1800*scale)/2}}

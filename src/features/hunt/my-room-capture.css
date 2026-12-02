@@ -20,3 +20,5 @@
 
 .room-furniture{position:absolute;inset:0;pointer-events:none}.room-furniture img{position:absolute;max-width:none;pointer-events:none}.room-furniture[hidden]{display:none}
 .room-capture-controls{top:47%;bottom:auto;left:2%;width:min(245px,42vw)}
+
+.room-ghost-group{position:absolute;inset:0;pointer-events:none}.room-ghost-occluder{transition:none}.room-ghost.is-departing img{animation:room-ghost-depart 300ms ease-out both}@keyframes room-ghost-depart{to{opacity:0;transform:translateY(-8px)}}

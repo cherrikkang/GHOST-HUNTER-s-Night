@@ -1,11 +1,11 @@
 import './my-room-capture.css'
 import { captureProgress } from './progress'
-import { sites, furniture, roomView, behindFurniture } from './room-staging'
+import { sites, furniture, roomView } from './room-staging'
 import CaptureWorker from './capture.worker?worker&inline'
 import { ghostBounds, mirroredPoint, opaqueAt, overlaps } from './capture-geometry'
 import type { Box, GhostPose, Point } from './capture-geometry'
 
-type Ghost = GhostPose & { node:HTMLDivElement; born:number; phase:number; contact:number; caught:number|null; site:number; duration:number }
+type Ghost = GhostPose & { node:HTMLDivElement; born:number; phase:number; contact:number; caught:number|null; site:number; duration:number; group:HTMLDivElement; occluder:HTMLElement; expires:number }
 
 /** Owned by the room shell. Activation never requests camera permission. */
 export function mountMyRoomCapture(scene:HTMLElement) {
@@ -30,6 +30,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   let active=false,disposed=false,ghosts:Ghost[]=[],replacements:number[]=[],animationFrame=0,lastTick=0
   let state:'off'|'loading'|'running'='off',worker:Worker|undefined,stream:MediaStream|undefined
   let session=0,busy=false,lastVideoTime=-1,lastSent=0,lastResult=0,modelTimeout=0,rejectReady:((reason:Error)=>void)|undefined
+  let siteBag:number[]=[]
   let aim:Point|undefined,goal:Point|undefined
   const motion=matchMedia('(prefers-reduced-motion: reduce)')
   const say=(text:string)=>{if(message.textContent!==text)message.textContent=text}
@@ -64,14 +65,18 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     if(!active||!alpha||ghosts.length>=3||captureProgress.count>=captureProgress.target)return false
     const avoid=reserved(),w=innerWidth,h=innerHeight,r=roomView()
     for(let attempt=0;attempt<80;attempt++){
-      const index=Math.floor(Math.random()*sites.length),site=sites[index]!
+      if(!siteBag.some(i=>!ghosts.some(g=>g.site===i&&g.caught===null)))siteBag=sites.map((_,i)=>i).sort(()=>Math.random()-.5)
+      const index=siteBag.find(i=>!ghosts.some(g=>g.site===i&&g.caught===null))!,site=sites[index]!
       if(ghosts.some(g=>g.site===index&&g.caught===null))continue
       const size=Math.min(r.w*site.size,w*.13)
-      const ghost:Ghost={site:index,duration:800+Math.random()*400,x:r.left+r.w*(site.x+(Math.random()-.5)*.012),y:r.top+r.h*(site.y+(Math.random()-.5)*.008),width:size,height:size*image.naturalHeight/image.naturalWidth,rotation:site.rotation+(Math.random()-.5)*.12,flip:site.flip,node:document.createElement('div'),born:now,phase:Math.random()*Math.PI*2,contact:0,caught:null}
+      const ghost:Ghost={group:document.createElement('div'),occluder:foreground.cloneNode(true) as HTMLElement,expires:now+10000+Math.random()*4000,site:index,duration:800+Math.random()*400,x:r.left+r.w*(site.x+(Math.random()-.5)*.012),y:r.top+r.h*(site.y+(Math.random()-.5)*.008),width:size,height:size*image.naturalHeight/image.naturalWidth,rotation:site.rotation+(Math.random()-.5)*.12,flip:site.flip,node:document.createElement('div'),born:now,phase:Math.random()*Math.PI*2,contact:0,caught:null}
       const box=ghostBounds(ghost,11)
       if(box.left<14||box.top<14||box.right>w-14||box.bottom>h-14||avoid.some(r=>overlaps(box,r))||ghosts.some(other=>overlaps(box,ghostBounds(other,18))))continue
       ghost.node.className='room-ghost';ghost.node.style.width=`${ghost.width}px`;ghost.node.style.height=`${ghost.height}px`;ghost.node.style.opacity='0'
-      const sprite=image.cloneNode() as HTMLImageElement;sprite.alt='';sprite.draggable=false;ghost.node.append(sprite);layer.insertBefore(ghost.node,foreground);ghosts.push(ghost);return true
+      siteBag=siteBag.filter(i=>i!==index)
+      ghost.node.dataset.site=String(index)
+      ghost.group.className='room-ghost-group';ghost.occluder.hidden=false;ghost.occluder.classList.add('room-ghost-occluder')
+      const sprite=image.cloneNode() as HTMLImageElement;sprite.alt='';sprite.draggable=false;ghost.node.append(sprite);ghost.group.append(ghost.node,ghost.occluder);layer.insertBefore(ghost.group,foreground);ghosts.push(ghost);return true
     }
     return false
   }
@@ -119,9 +124,14 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     for(const ghost of ghosts){
       const pose=poseAt(ghost,now)
       ghost.node.style.transform=`translate(${pose.x-ghost.width/2}px,${pose.y-ghost.height/2}px) rotate(${ghost.rotation}rad) scaleX(${ghost.flip})`
-      ghost.node.style.opacity=String(Math.min(1,(now-ghost.born)/ghost.duration))
-      if(ghost.caught!==null){if(now-ghost.caught>=300)ghost.node.remove();continue}
-      const touching=state==='running'&&aim&&now-ghost.born>=ghost.duration*.75&&!behindFurniture(aim)&&alpha&&opaqueAt(aim,pose,alpha,image.naturalWidth,image.naturalHeight)
+      const progress=Math.min(1,(now-ghost.born)/ghost.duration)
+      ghost.node.style.opacity=String(progress)
+      ghost.occluder.style.opacity=String(Math.max(0,1-Math.max(0,progress-.55)/.45))
+      ghost.occluder.hidden=progress>=1
+      ghost.node.dataset.emerged=String(progress>=1)
+      if(ghost.caught===null&&now>=ghost.expires&&captureProgress.count<captureProgress.target){ghost.caught=now;ghost.node.classList.add('is-departing');replacements.push(now+2000+Math.random()*2000)}
+      if(ghost.caught!==null){if(now-ghost.caught>=300)ghost.group.remove();continue}
+      const touching=state==='running'&&aim&&now-ghost.born>=ghost.duration&&alpha&&opaqueAt(aim,pose,alpha,image.naturalWidth,image.naturalHeight)
       if(touching){if(!ghost.contact)ghost.contact=now;if(now-ghost.contact>=150)catchGhost(ghost,now)}else ghost.contact=0
     }
     ghosts=ghosts.filter(ghost=>ghost.caught===null||now-ghost.caught<300)
@@ -132,17 +142,17 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     animationFrame=requestAnimationFrame(tick)
   }
   function resetField() {
-    ghosts.forEach(ghost=>ghost.node.remove());ghosts=[];replacements=[];loseHand()
+    ghosts.forEach(ghost=>ghost.group.remove());ghosts=[];replacements=[];loseHand()
     if(!active||!alpha||captureProgress.count>=captureProgress.target)return
     const now=performance.now();for(let i=0;i<3;i++)if(!spawn(now))replacements.push(now+500)
   }
   function deactivate() {
     foreground.hidden=true;active=false;cancelAnimationFrame(animationFrame);animationFrame=0
-    stopTracking();ghosts.forEach(ghost=>ghost.node.remove());ghosts=[];replacements=[];controls.hidden=true;say('')
+    stopTracking();ghosts.forEach(ghost=>ghost.group.remove());ghosts=[];replacements=[];controls.hidden=true;say('')
   }
   function activate() {
     if(active||disposed)return
-    active=true;foreground.hidden=false;alignFurniture();controls.hidden=captureProgress.count>=captureProgress.target;lastTick=performance.now();animationFrame=requestAnimationFrame(tick)
+    active=true;foreground.hidden=true;alignFurniture();controls.hidden=captureProgress.count>=captureProgress.target;lastTick=performance.now();animationFrame=requestAnimationFrame(tick)
     say('검지 끝이 유령에 닿으면 잡을 수 있어요.')
     void loadSprite().then(()=>{if(active&&!disposed)resetField()}).catch(()=>{if(active){start.disabled=true;say('유령 이미지를 불러오지 못했어요. 새로고침 후 다시 시도해주세요.')}})
   }
@@ -195,7 +205,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     const avoid=reserved(),now=performance.now()
     ghosts=ghosts.filter(ghost=>{
       if(ghost.caught!==null||!avoid.some(box=>overlaps(ghostBounds(ghost,11),box)))return true
-      ghost.node.remove();replacements.push(now);return false
+      ghost.group.remove();replacements.push(now);return false
     })
   })
   scene.querySelectorAll('.hunt-id,.hunt-counter,.hunt-logo,.hunt-detector,.hunt-todo,.hunt-location,.hunt-arrow,.room-capture-controls').forEach(node=>layoutObserver.observe(node))

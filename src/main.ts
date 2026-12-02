@@ -69,7 +69,7 @@ const hunterId=mountHunterId(document.querySelector<HTMLElement>('#hunter-id-scr
   onClosed:()=>{if(disposed)return;openingId=false;if(idOrigin==='hunt'){showingDetail=false;hunt.resume('id')}else menu.resume('hunter-id')},
 })
 let openingWeapons=false
-const weaponScreen=mountWeapons(document.querySelector<HTMLElement>('#weapons-screen')!,{onBeforeClose:()=>{menuHost.hidden=false},onClosed:()=>{if(disposed)return;openingWeapons=false;menu.resume('weapon')}})
+const weaponScreen=mountWeapons(document.querySelector<HTMLElement>('#weapons-screen')!,{onBeforeClose:()=>{menuHost.hidden=false},onClosed:()=>{if(disposed)return;openingWeapons=false;menu.resume('weapon')},onHunt:async()=>{openingHunt=true;await hunt.reveal();if(disposed)return;menuHost.hidden=true;openingWeapons=false}})
 const menu = mountMenu(menuHost, {
   onSelect: async (action) => {
     if(openingWeapons)return

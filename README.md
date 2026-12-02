@@ -92,6 +92,22 @@ Validation: production build and alpha/mirror/rotation geometry tests pass. Chro
 
 ## Structure
 
+### Slush work branch — artwork pending (2026-12-02)
+
+Branch `work/slush-awaiting-artwork-2026-12-02` contains the to-do item 3 link, nested slush scene/Back lifecycle, session-storage amount/completion model, single-hand MediaPipe worker, fist/vertical-cycle recognition, and a renderer API for separated pouch artwork. This branch is **not deployed and not a completed drinking screen**. The existing deployed site remains unchanged. Restore point before this work: `e48c2ce6738ff730d4cc080c6e064215f3bc13cb`.
+
+The supplied full and empty PNGs are not the same artwork with liquid removed: the empty version changes creases, imprint position and eye/mouth colors. Masked intermediate previews produced doubled print and colored residue. Those experimental masks were removed. The final source renders the unmodified full PNG as a preview and disables camera/drinking until matching separated artwork is configured. It does not silently fade/clip the whole bag or modify the supplied PNGs.
+
+Required assets: a **1053×1743 transparent fixed frame layer** (original outline, folds/reflections, straw, ghost print, lettering; liquid area transparent), and a **same-coordinate liquid-only PNG**. A layered original document with those components is also sufficient. `SlushPouch(canvas, { frameSrc, contentSrc })` accepts those layers; `canDrain` gates camera use. Its renderer clips only the liquid layer from its upper surface downward, then draws the fixed frame over it. Until these assets are supplied, end-to-end completion is pending.
+
+Preserved sources in `public/slush/`: `full.png` is the upright full original from `/Users/chaerim/Downloads/슬러시 유령 copy.png` (1053×1743); `empty.png` is `/Users/chaerim/Documents/Ghost Hunter's Nights/빈거.png` (1036×1718); `prompt.png` is the supplied 1274×69 English instruction image. Source files were copied byte-for-byte. The supplied rotated 769×1206 full version and overall scene mockup were inspected but not modified or used as a flattened background. The scene reuses `/todo/background.png` and `/todo/back.png`.
+
+Recognition uses four folded-finger joint-angle tests in world landmarks, palm-size-normalized vertical travel, 120ms fist stabilization, 0.65-palm outbound motion, 0.2-palm reversal hysteresis, a 320ms minimum complete cycle, horizontal-motion rejection, first-extremum calibration, and reset on missing/open/switched/stale hands. A full out-and-return counts once. Ten counts decrease the model in 10% steps and persist in the current tab via `sessionStorage` (`ghost-hunters-night:slush:v1`). Completing stops the camera. The existing memo already contains its third check mark, so no new check graphic is added; the item's accessible completion state is updated instead.
+
+Validation: final `npm run build`, `node tests/slush-gesture.mjs`, and `node tests/capture-geometry.mjs` pass. The gesture unit tests reject stationary hands, jitter, horizontal-only motion and open palms, and test full vertical cycles at multiple hand sizes. Before rejecting the mismatched-artwork experiment, Chrome ran the actual local model (21 landmarks) against an official hand-photo stream and synthetic-motion integration passed 10 counts, session/reload retention, camera shutdown, nested Back through all four original locations, no duplicate check, and responsive bounds. Those tests establish logic behavior, **not approval of the rejected imagery**. The final gated preview needs renewed camera/integration/visual verification after matching layers arrive. Physical-webcam gesture validation has not been performed.
+
+The TypeScript include patterns now select this app's entry/features/direct core files, keeping unrelated nested experimental projects out of this app's build. No files within those other projects were modified.
+
 - `src/main.ts`: current entry point.
 - `src/features/intro/screen.ts`: isolated intro lifecycle and dismissal.
 - `src/features/menu/screen.ts`: menu reveal lifecycle, action hooks, signal effects.

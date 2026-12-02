@@ -42,8 +42,9 @@ const detector = mountDetector(document.querySelector<HTMLElement>('#detector-sc
     hunt.resume('detector')
   },
 })
-const hunt = mountHunt(huntHost, {
+const createHunt = () => mountHunt(huntHost, {
   onAction: (detail) => {
+    if (detail.action === 'home') { void returnToIntro(); return }
     if ((detail.action !== 'todo' && detail.action !== 'detector') || showingDetail) return
     showingDetail = true
     hunt.suspend()
@@ -57,6 +58,7 @@ const hunt = mountHunt(huntHost, {
     })
   },
 })
+let hunt = createHunt()
 const menuHost = document.querySelector<HTMLElement>('#menu-screen')!
 let openingId=false
 const hunterId=mountHunterId(document.querySelector<HTMLElement>('#hunter-id-screen')!, {
@@ -80,10 +82,46 @@ const menu = mountMenu(menuHost, {
   },
 })
 const introHost = document.querySelector<HTMLElement>('#intro-screen')!
-introHost.addEventListener('intro:dismissed', menu.reveal, { once: true })
-const disposeIntro = mountIntro(introHost)
+introHost.addEventListener('intro:dismissed', menu.reveal)
+let disposeIntro = mountIntro(introHost)
+let returningToIntro = false
+let returnAnimation: Animation | undefined
+
+async function returnToIntro(): Promise<void> {
+  if (disposed || returningToIntro || showingDetail) return
+  returningToIntro = true
+  // Stop camera, pending room navigation and ghost timers before the transition.
+  hunt.suspend()
+  menu.suspend()
+  disposeIntro()
+  disposeIntro = mountIntro(introHost)
+  const intro = introHost.querySelector<HTMLElement>('.intro')!
+  const continueButton = introHost.querySelector<HTMLButtonElement>('.intro-continue')!
+  continueButton.disabled = true
+  intro.style.zIndex = '6'
+  returnAnimation = intro.animate([{opacity:0},{opacity:1}], {
+    duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:300,
+    easing:'ease-in-out', fill:'both',
+  })
+  await returnAnimation.finished.catch(() => undefined)
+  if (disposed) return
+  // A fresh room shell makes the next hunt start in My Room, including after
+  // returning during a location crossfade. Card and to-do state stay in memory.
+  hunt.dispose()
+  huntHost.hidden = true
+  hunt = createHunt()
+  openingHunt = false
+  menu.resetForIntro()
+  menuHost.hidden = false
+  returnAnimation.cancel()
+  returnAnimation = undefined
+  returningToIntro = false
+  continueButton.disabled = false
+  continueButton.focus({preventScroll:true})
+}
 const cleanup = () => {
   disposed = true
+  returnAnimation?.cancel()
   introHost.removeEventListener('intro:dismissed', menu.reveal)
   disposeIntro()
   menu.dispose()

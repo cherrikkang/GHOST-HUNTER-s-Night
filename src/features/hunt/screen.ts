@@ -1,7 +1,7 @@
 import { huntLocations, myRoom, type HuntLocation } from './locations'
 import { mountMyRoomCapture } from './my-room-capture'
 
-export type HuntAction = 'detector' | 'todo' | 'previous' | 'next'
+export type HuntAction = 'home' | 'detector' | 'todo' | 'previous' | 'next'
 export type HuntActionDetail = { action: HuntAction; locationId: string }
 export type HuntOptions = { onAction?: (detail: HuntActionDetail) => void }
 
@@ -14,7 +14,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       <img class="hunt-background" src="${myRoom.background}" width="2880" height="1800" alt="" draggable="false" hidden />
       <div class="hunt-hud" inert aria-hidden="true">
         <div class="hunt-composition">
-          <img class="hunt-logo" src="/intro/title-ghosts.png" width="1891" height="1184" alt="Ghost Hunter’s Night!" draggable="false" />
+          <button class="hunt-button hunt-logo" data-action="home" type="button" aria-label="처음 시작 장면으로 돌아가기" disabled><img src="/intro/title-ghosts.png" width="1891" height="1184" alt="Ghost Hunter’s Night!" draggable="false" /></button>
           <button class="hunt-button hunt-detector" data-action="detector" type="button" aria-label="Ghost Detector" disabled><img src="/hunt/detector.png" width="347" height="369" alt="" draggable="false" /></button>
           <button class="hunt-button hunt-todo" data-action="todo" type="button" aria-label="To do list" disabled><img src="/hunt/todo.png" width="231" height="247" alt="" draggable="false" /></button>
           <button class="hunt-button hunt-arrow hunt-previous" data-action="previous" type="button" aria-label="이전 장소" disabled><span class="hunt-arrow-art hunt-arrow-art--left" aria-hidden="true"></span></button>

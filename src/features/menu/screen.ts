@@ -85,15 +85,22 @@ export function mountMenu(host: HTMLElement, options: MenuOptions = {}) {
     }, { signal: controller.signal })
   })
 
+  const suspend = () => {
+    ready = false
+    clearTimeout(revealTimer)
+    clearTimeout(signalTimer)
+    glitch?.cancel()
+    foreground.inert = true
+    foreground.setAttribute('aria-hidden', 'true')
+    buttons.forEach(button => { button.disabled = true })
+  }
+
   return {
-    suspend() {
-      ready = false
-      clearTimeout(revealTimer)
-      clearTimeout(signalTimer)
-      glitch?.cancel()
-      foreground.inert = true
-      foreground.setAttribute('aria-hidden', 'true')
-      buttons.forEach(button => { button.disabled = true })
+    suspend,
+    resetForIntro() {
+      suspend()
+      revealed = false
+      foreground.classList.remove('menu-foreground--visible')
     },
     resume(action?: MenuAction) {
       if (disposed) return

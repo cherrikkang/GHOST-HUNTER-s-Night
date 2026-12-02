@@ -45,31 +45,33 @@ const detector = mountDetector(document.querySelector<HTMLElement>('#detector-sc
 const createHunt = () => mountHunt(huntHost, {
   onAction: (detail) => {
     if (detail.action === 'home') { void returnToIntro(); return }
-    if ((detail.action !== 'todo' && detail.action !== 'detector') || showingDetail) return
+    if ((detail.action !== 'id' && detail.action !== 'todo' && detail.action !== 'detector') || showingDetail) return
     showingDetail = true
     hunt.suspend()
-    const screen = detail.action === 'todo' ? todo : detector
+    if(detail.action==='id')idOrigin='hunt'
+    const screen = detail.action === 'id' ? hunterId : detail.action === 'todo' ? todo : detector
     void screen.open().then(() => {
       if (!disposed) huntHost.hidden = true
     }).catch(() => {
       if (disposed) return
       showingDetail = false
-      hunt.resume(detail.action === 'detector' ? 'detector' : 'todo')
+      hunt.resume(detail.action === 'id' ? 'id' : detail.action === 'detector' ? 'detector' : 'todo')
     })
   },
 })
 let hunt = createHunt()
 const menuHost = document.querySelector<HTMLElement>('#menu-screen')!
 let openingId=false
+let idOrigin:'menu'|'hunt'='menu'
 const hunterId=mountHunterId(document.querySelector<HTMLElement>('#hunter-id-screen')!, {
-  onBeforeClose:()=>{menuHost.hidden=false},
-  onClosed:()=>{if(disposed)return;openingId=false;menu.resume('hunter-id')},
+  onBeforeClose:()=>{if(idOrigin==='hunt')huntHost.hidden=false;else menuHost.hidden=false},
+  onClosed:()=>{if(disposed)return;openingId=false;if(idOrigin==='hunt'){showingDetail=false;hunt.resume('id')}else menu.resume('hunter-id')},
 })
 const menu = mountMenu(menuHost, {
   onSelect: async (action) => {
     if(action==='hunter-id'){
       if(openingId||openingHunt)return
-      openingId=true;menu.suspend()
+      idOrigin='menu';openingId=true;menu.suspend()
       try{await hunterId.open();if(!disposed)menuHost.hidden=true}
       catch{openingId=false;if(!disposed)menu.resume('hunter-id')}
       return

@@ -18,7 +18,6 @@
 @media(max-height:460px){.room-capture-controls{top:35%;width:200px;padding:7px}.room-capture-controls p{font-size:10px;margin-top:4px}.room-capture-controls button{font-size:11px;padding:5px}}
 @media(prefers-reduced-motion:reduce){.room-capture-controls button{transition:none}.room-ghost.is-captured img{animation-name:room-ghost-caught}}
 
-.room-furniture{position:absolute;inset:0;pointer-events:none}.room-furniture img{position:absolute;max-width:none;pointer-events:none}.room-furniture[hidden]{display:none}
 .room-capture-controls{top:47%;bottom:auto;left:2%;width:min(220px,42vw)}
 
-.room-ghost-group{position:absolute;inset:0;pointer-events:none}.room-ghost-occluder{transition:none}.room-ghost.is-departing img{animation:room-ghost-depart 300ms ease-out both}@keyframes room-ghost-depart{to{opacity:0;transform:translateY(-8px)}}
+.room-ghost.is-departing img{animation:room-ghost-depart 300ms ease-out both}@keyframes room-ghost-depart{to{opacity:0;transform:translateY(-8px)}}

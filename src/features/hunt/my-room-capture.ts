@@ -1,11 +1,10 @@
 import './my-room-capture.css'
 import { captureProgress } from './progress'
-import { sites, furniture, roomView } from './room-staging'
 import CaptureWorker from './capture.worker?worker&inline'
 import { ghostBounds, mirroredPoint, opaqueAt, overlaps } from './capture-geometry'
 import type { Box, GhostPose, Point } from './capture-geometry'
 
-type Ghost = GhostPose & { node:HTMLDivElement; born:number; phase:number; contact:number; caught:number|null; site:number; duration:number; group:HTMLDivElement; occluder:HTMLElement; expires:number }
+type Ghost = GhostPose & { node:HTMLDivElement; born:number; phase:number; contact:number; caught:number|null; id:string; lifecycle:'appearing'|'floating'|'captured'|'departing'; duration:number; expires:number }
 
 /** Owned by the room shell. Activation never requests camera permission. */
 export function mountMyRoomCapture(scene:HTMLElement) {
@@ -13,11 +12,6 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   const layer=document.createElement('div')
   layer.className='room-capture-layer';layer.setAttribute('aria-hidden','true')
   scene.insertBefore(layer,scene.querySelector('.hunt-hud'))
-  const foreground=document.createElement('div');foreground.className='room-furniture';foreground.hidden=true
-  const pieces=furniture.map(poly=>{const img=document.createElement('img');img.src='/hunt/my-room.png';img.alt='';img.style.clipPath=`polygon(${poly.map(p=>`${p.x*100}% ${p.y*100}%`).join(',')})`;foreground.append(img);return img})
-  layer.append(foreground)
-  function alignFurniture(){const r=roomView();for(const img of pieces){Object.assign(img.style,{left:r.left+'px',top:r.top+'px',width:r.w+'px',height:r.h+'px'})}}
-
   const controls=document.createElement('section')
   controls.className='room-capture-controls';controls.hidden=true;controls.setAttribute('aria-label','My Room 손으로 유령 잡기')
   controls.innerHTML='<button class="room-capture-start" type="button">손으로 유령 잡기 시작</button><button class="room-capture-stop" type="button" hidden>핸드트래킹 종료</button><p class="room-capture-note">카메라 영상은 표시되지 않아요. 브라우저 안에서만 처리해요.</p><p class="room-capture-state" role="status" aria-live="polite"></p>'
@@ -27,10 +21,10 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   const cursor=document.createElement('div');cursor.className='room-capture-aim';cursor.hidden=true;cursor.setAttribute('aria-hidden','true');scene.append(cursor)
   const image=new Image();image.src='/hunt/my-room-ghost.png'
   let alpha:Uint8Array|undefined, assetPromise:Promise<void>|undefined
-  let active=false,disposed=false,ghosts:Ghost[]=[],replacements:number[]=[],animationFrame=0,lastTick=0
+  let active=false,disposed=false,ghosts:Ghost[]=[],replacements:{id:string;at:number}[]=[],animationFrame=0,lastTick=0
   let state:'off'|'loading'|'running'='off',worker:Worker|undefined,stream:MediaStream|undefined
   let session=0,busy=false,lastVideoTime=-1,lastSent=0,lastResult=0,modelTimeout=0,rejectReady:((reason:Error)=>void)|undefined
-  let siteBag:number[]=[]
+  const recent:{x:number;y:number;time:number}[]=[]
   let aim:Point|undefined,goal:Point|undefined
   const motion=matchMedia('(prefers-reduced-motion: reduce)')
   const say=(text:string)=>{if(message.textContent!==text)message.textContent=text}
@@ -63,36 +57,34 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   }
   function spawn(now:number) {
     if(!active||!alpha||ghosts.length>=3||captureProgress.count>=captureProgress.target)return false
-    const avoid=reserved(),w=innerWidth,h=innerHeight,r=roomView()
-    if(!siteBag.length)siteBag=sites.map((_,i)=>i).sort(()=>Math.random()-.5)
-    const candidates=[...new Set([...siteBag,...sites.map((_,i)=>i)])]
-    for(let attempt=0;attempt<80;attempt++){
-      const index=candidates[attempt%candidates.length]!,site=sites[index]!
-      if(ghosts.some(g=>g.site===index&&g.caught===null))continue
-      const size=Math.min(r.w*site.size,w*.13)
-      const ghost:Ghost={group:document.createElement('div'),occluder:foreground.cloneNode(true) as HTMLElement,expires:now+10000+Math.random()*4000,site:index,duration:800+Math.random()*400,x:r.left+r.w*(site.x+(Math.random()-.5)*.012),y:r.top+r.h*(site.y+(w/h<.8&&index===0?.035:0)+(Math.random()-.5)*.008),width:size,height:size*image.naturalHeight/image.naturalWidth,rotation:site.rotation+(Math.random()-.5)*.12,flip:site.flip,node:document.createElement('div'),born:now,phase:Math.random()*Math.PI*2,contact:0,caught:null}
-      const box=ghostBounds(ghost,11)
-      if(box.left<14||box.top<14||box.right>w-14||box.bottom>h-14||avoid.some(r=>overlaps(box,r))||ghosts.some(other=>overlaps(box,ghostBounds(other,18))))continue
-      ghost.node.className='room-ghost';ghost.node.style.width=`${ghost.width}px`;ghost.node.style.height=`${ghost.height}px`;ghost.node.style.opacity='0'
-      siteBag=siteBag.filter(i=>i!==index)
-      ghost.node.dataset.site=String(index)
-      ghost.group.className='room-ghost-group';ghost.occluder.hidden=false;ghost.occluder.classList.add('room-ghost-occluder')
-      const sprite=image.cloneNode() as HTMLImageElement;sprite.alt='';sprite.draggable=false;ghost.node.append(sprite);ghost.group.append(ghost.node,ghost.occluder);layer.insertBefore(ghost.group,foreground);ghosts.push(ghost);return true
+    const avoid=reserved(),w=innerWidth,h=innerHeight
+    for(let attempt=0;attempt<500;attempt++){
+      const y=h*(.17+Math.random()*.65),depth=Math.max(0,Math.min(1,(y/h-.17)/.65))
+      const size=w*(.07+.06*depth),id=crypto.randomUUID()
+      const ghost:Ghost={id,lifecycle:'appearing',duration:900+Math.random()*300,expires:now+22000+Math.random()*11000,x:w*(.06+Math.random()*.88),y,width:size,height:size*image.naturalHeight/image.naturalWidth,rotation:(Math.random()-.5)*.28,flip:Math.random()<.5?-1:1,node:document.createElement('div'),born:now,phase:Math.random()*Math.PI*2,contact:0,caught:null}
+      const box=ghostBounds(ghost,22)
+      if(box.left<12||box.top<12||box.right>w-12||box.bottom>h-12||avoid.some(r=>overlaps(box,r))||ghosts.some(other=>overlaps(box,ghostBounds(other,24))))continue
+      if(recent.some(p=>now-p.time<30000&&Math.hypot(p.x-ghost.x,p.y-ghost.y)<Math.min(w,h)*.16))continue
+      ghost.node.className='room-ghost';ghost.node.dataset.ghostId=id;ghost.node.dataset.state='appearing'
+      ghost.node.style.width=`${ghost.width}px`;ghost.node.style.height=`${ghost.height}px`;ghost.node.style.opacity='0'
+      ghost.node.dataset.depth=String(depth)
+      const sprite=image.cloneNode() as HTMLImageElement;sprite.alt='';sprite.draggable=false;ghost.node.append(sprite);layer.append(ghost.node);ghosts.push(ghost)
+      recent.push({x:ghost.x,y:ghost.y,time:now});if(recent.length>4)recent.shift()
+      return true
     }
     return false
   }
   function poseAt(ghost:Ghost,now:number):GhostPose {
-    const time=(now-ghost.born)/1000
-    const r=roomView(),site=sites[ghost.site]!,t=Math.min(1,(now-ghost.born)/ghost.duration),remaining=Math.pow(1-t,3)
-    return {...ghost,x:ghost.x+site.dx*r.w*remaining+(motion.matches?0:Math.sin(time*.8+ghost.phase)*4),y:ghost.y+site.dy*r.h*remaining+(motion.matches?0:Math.sin(time*1.05+ghost.phase)*7)}
+    const time=(now-ghost.born)/1000,t=Math.min(1,Math.max(0,(now-ghost.born)/ghost.duration))
+    return {...ghost,x:ghost.x+(motion.matches?0:Math.sin(time*.65+ghost.phase)*3),y:ghost.y+(motion.matches?0:8*Math.pow(1-t,2)+Math.sin(time*.8+ghost.phase)*4)}
   }
   function catchGhost(ghost:Ghost,now:number) {
     if(ghost.caught!==null||captureProgress.count>=captureProgress.target)return
-    ghost.caught=now;ghost.contact=0;ghost.node.classList.add('is-captured')
+    ghost.caught=now;ghost.lifecycle='captured';ghost.node.dataset.state='captured';ghost.contact=0;ghost.node.classList.add('is-captured')
     captureProgress.count++
     scene.dispatchEvent(new CustomEvent('capture:success',{bubbles:true,detail:{count:captureProgress.count}}))
-    if(captureProgress.count===captureProgress.target){replacements=[];for(const other of ghosts)if(other.caught===null){other.caught=now;other.node.classList.add('is-captured')}stopTracking();controls.hidden=true}
-    else replacements.push(now+2000+Math.random()*2000)
+    if(captureProgress.count===captureProgress.target){replacements=[];for(const other of ghosts)if(other.caught===null){other.caught=now;other.lifecycle='departing';other.node.dataset.state='departing';other.node.classList.add('is-departing')}stopTracking();controls.hidden=true}
+    else replacements.push({id:ghost.id,at:now+2000+Math.random()*2000})
     say('유령을 잡았어요! 다른 유령에 검지를 가져가세요.')
   }
   function consumeResult(tip:Point|null,timestamp:number) {
@@ -127,33 +119,32 @@ export function mountMyRoomCapture(scene:HTMLElement) {
       ghost.node.style.transform=`translate(${pose.x-ghost.width/2}px,${pose.y-ghost.height/2}px) rotate(${ghost.rotation}rad) scaleX(${ghost.flip})`
       const progress=Math.min(1,(now-ghost.born)/ghost.duration)
       ghost.node.style.opacity=String(progress)
-      ghost.occluder.style.opacity=String(Math.max(0,1-Math.max(0,progress-.55)/.45))
-      ghost.occluder.hidden=progress>=1
       ghost.node.dataset.emerged=String(progress>=1)
-      if(ghost.caught===null&&now>=ghost.expires&&captureProgress.count<captureProgress.target){ghost.caught=now;ghost.node.classList.add('is-departing');replacements.push(now+2000+Math.random()*2000)}
-      if(ghost.caught!==null){if(now-ghost.caught>=300)ghost.group.remove();continue}
+      if(progress>=1&&ghost.lifecycle==='appearing'){ghost.lifecycle='floating';ghost.node.dataset.state='floating'}
+      if(ghost.caught===null&&now>=ghost.expires&&captureProgress.count<captureProgress.target){ghost.caught=now;ghost.lifecycle='departing';ghost.node.dataset.state='departing';ghost.node.classList.add('is-departing');replacements.push({id:ghost.id,at:now+2000+Math.random()*2000})}
+      if(ghost.caught!==null){if(now-ghost.caught>=300)ghost.node.remove();continue}
       const touching=state==='running'&&aim&&now-ghost.born>=ghost.duration&&alpha&&opaqueAt(aim,pose,alpha,image.naturalWidth,image.naturalHeight)
       if(touching){if(!ghost.contact)ghost.contact=now;if(now-ghost.contact>=150)catchGhost(ghost,now)}else ghost.contact=0
     }
     ghosts=ghosts.filter(ghost=>ghost.caught===null||now-ghost.caught<300)
-    for(let i=replacements.length-1;i>=0;i--)if(now>=replacements[i]!){
+    for(let i=replacements.length-1;i>=0;i--)if(now>=replacements[i]!.at){
       if(spawn(now))replacements.splice(i,1)
-      else replacements[i]=now+500
+      else replacements[i]!.at=now+500
     }
     animationFrame=requestAnimationFrame(tick)
   }
   function resetField() {
-    ghosts.forEach(ghost=>ghost.group.remove());ghosts=[];replacements=[];loseHand()
+    ghosts.forEach(ghost=>ghost.node.remove());ghosts=[];replacements=[];loseHand()
     if(!active||!alpha||captureProgress.count>=captureProgress.target)return
-    const now=performance.now();for(let i=0;i<3;i++)if(!spawn(now))replacements.push(now+500)
+    const now=performance.now();spawn(now);for(let i=1;i<3;i++)replacements.push({id:`initial-${i}`,at:now+i*(450+Math.random()*300)});if(!ghosts.length)replacements.push({id:'initial-0',at:now+500})
   }
   function deactivate() {
-    foreground.hidden=true;active=false;cancelAnimationFrame(animationFrame);animationFrame=0
-    stopTracking();ghosts.forEach(ghost=>ghost.group.remove());ghosts=[];replacements=[];controls.hidden=true;say('')
+    active=false;cancelAnimationFrame(animationFrame);animationFrame=0
+    stopTracking();ghosts.forEach(ghost=>ghost.node.remove());ghosts=[];replacements=[];controls.hidden=true;say('')
   }
   function activate() {
     if(active||disposed)return
-    active=true;foreground.hidden=true;alignFurniture();controls.hidden=captureProgress.count>=captureProgress.target;lastTick=performance.now();animationFrame=requestAnimationFrame(tick)
+    active=true;controls.hidden=captureProgress.count>=captureProgress.target;lastTick=performance.now();animationFrame=requestAnimationFrame(tick)
     say('검지 끝이 유령에 닿으면 잡을 수 있어요.')
     void loadSprite().then(()=>{if(active&&!disposed)resetField()}).catch(()=>{if(active){start.disabled=true;say('유령 이미지를 불러오지 못했어요. 새로고침 후 다시 시도해주세요.')}})
   }
@@ -199,22 +190,21 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   }
   start.addEventListener('click',event=>{event.stopPropagation();void startTracking()},{signal:events.signal})
   stop.addEventListener('click',event=>{event.stopPropagation();stopTracking();say('핸드트래킹을 종료했어요. 시작 버튼으로 다시 켤 수 있어요.')},{signal:events.signal})
-  window.addEventListener('resize',()=>{alignFurniture();if(active)resetField()},{signal:events.signal})
-  // Error/help text can change panel height; keep existing ghosts out of its new bounds.
-  const layoutObserver=new ResizeObserver(()=>{
-    if(!active)return
-    const avoid=reserved(),now=performance.now()
-    ghosts=ghosts.filter(ghost=>{
-      if(ghost.caught!==null||!avoid.some(box=>overlaps(ghostBounds(ghost,11),box)))return true
-      ghost.group.remove();replacements.push(now);return false
-    })
-  })
-  scene.querySelectorAll('.hunt-id,.hunt-counter,.hunt-logo,.hunt-detector,.hunt-todo,.hunt-location,.hunt-arrow,.room-capture-controls').forEach(node=>layoutObserver.observe(node))
+  window.addEventListener('resize',()=>{if(active)resetField()},{signal:events.signal})
+  // Text changes after one capture must never delete or relocate other ghosts.
+  // Resize is the only layout change that rebuilds positions.
+  scene.addEventListener('click',event=>{
+    if(!active||captureProgress.count>=captureProgress.target)return
+    if((event.target as Element).closest('button,.room-capture-controls'))return
+    const point={x:event.clientX,y:event.clientY},now=performance.now()
+    const hit=[...ghosts].reverse().find(g=>g.caught===null&&now-g.born>=g.duration&&alpha&&opaqueAt(point,poseAt(g,now),alpha,image.naturalWidth,image.naturalHeight))
+    if(hit){event.stopPropagation();catchGhost(hit,now)}
+  },{signal:events.signal})
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){deactivate()}
     else if(scene.dataset.locationId==='my-room'&&scene.classList.contains('hunt--visible')&&!scene.closest('[hidden]')&&!scene.querySelector<HTMLElement>('.hunt-hud')?.inert){activate()}
   },{signal:events.signal})
   window.addEventListener('pagehide',deactivate,{signal:events.signal})
   window.addEventListener('pageshow',event=>{if(event.persisted&&scene.dataset.locationId==='my-room'&&!scene.closest('[hidden]')&&!scene.querySelector<HTMLElement>('.hunt-hud')?.inert)activate()},{signal:events.signal})
-  return {activate,deactivate,dispose(){disposed=true;deactivate();layoutObserver.disconnect();events.abort();layer.remove();controls.remove();video.remove();cursor.remove()}}
+  return {activate,deactivate,dispose(){disposed=true;deactivate();events.abort();layer.remove();controls.remove();video.remove();cursor.remove()}}
 }

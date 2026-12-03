@@ -1,6 +1,6 @@
 import { mountRhythm } from './rhythm'
 import { mountLivingRoomDisco } from './living-room-disco'
-import { captureProgress, hasRoomGhosts, captureDisco } from './progress'
+import { getCaptureProgress, hasRoomGhosts, captureDisco } from './progress'
 import { huntLocations, myRoom, type HuntLocation } from './locations'
 import { mountMyRoomCapture } from './my-room-capture'
 
@@ -18,7 +18,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       <div class="hunt-hud" inert aria-hidden="true">
         <div class="hunt-composition">
           <button class="hunt-button hunt-logo" data-action="home" type="button" aria-label="처음 시작 장면으로 돌아가기" disabled><img src="/intro/title-ghosts.png" width="1891" height="1184" alt="Ghost Hunter’s Night!" draggable="false" /></button>
-          <button class="hunt-button hunt-id" data-action="id" type="button" aria-label="내 헌터 ID 카드 확인" disabled><img src="/hunt/id-icon.png" alt="" /></button><output class="hunt-counter" aria-label="유령 포획 수">${captureProgress.count}/10</output>
+          <button class="hunt-button hunt-id" data-action="id" type="button" aria-label="내 헌터 ID 카드 확인" disabled><img src="/hunt/id-icon.png" alt="" /></button><output class="hunt-counter" aria-label="유령 포획 수">${getCaptureProgress(myRoom.id).count}/10</output>
           <button class="hunt-button hunt-detector" data-action="detector" type="button" aria-label="Ghost Detector" disabled><img src="/hunt/detector.png" width="347" height="369" alt="" draggable="false" /></button>
           <button class="hunt-button hunt-todo" data-action="todo" type="button" aria-label="To do list" disabled><img src="/hunt/todo.png" width="231" height="247" alt="" draggable="false" /></button>
           <button class="hunt-button hunt-arrow hunt-previous" data-action="previous" type="button" aria-label="이전 장소" disabled><span class="hunt-arrow-art hunt-arrow-art--left" aria-hidden="true"></span></button>
@@ -35,7 +35,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   const capture = mountMyRoomCapture(scene)
   const disco = mountLivingRoomDisco(scene,()=>{void rhythm.open()})
   const rhythm = mountRhythm(scene,active=>{hud.inert=active;disco.game(active);if(active)capture.pause();else capture.resume()},()=>{if(captureDisco()){disco.refresh();scene.dispatchEvent(new CustomEvent('capture:success'))}})
-  scene.addEventListener('capture:success',()=>{scene.querySelector('output')!.textContent=`${captureProgress.count}/10`},{signal:controller.signal})
+  scene.addEventListener('capture:success',()=>{scene.querySelector('output')!.textContent=`${getCaptureProgress(scene.dataset.locationId).count}/10`},{signal:controller.signal})
   const backgrounds = [...host.querySelectorAll<HTMLImageElement>('.hunt-background')]
   const labels = [...host.querySelectorAll<HTMLImageElement>('.hunt-location-image')]
   const buttons = [...host.querySelectorAll<HTMLButtonElement>('.hunt-button')]
@@ -134,6 +134,8 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       activeLayer = incoming
       location = next
       scene.dataset.locationId = next.id
+      scene.querySelector('output')!.textContent=`${getCaptureProgress(next.id).count}/10`
+      scene.querySelector('output')!.setAttribute('aria-label',`${next.name} 유령 포획 수`)
       scene.setAttribute('aria-label', `유령 사냥 — ${next.name}`)
       if (ready && hasRoomGhosts(next.id)) capture.activate()
       if (ready && next.id === 'living-room') disco.activate()

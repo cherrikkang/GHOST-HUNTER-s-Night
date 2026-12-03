@@ -1,7 +1,7 @@
 import './my-room-capture.css'
 import { loadout } from '../../core/loadout'
 import { createYoyoLasso } from './yoyo-lasso'
-import { captureProgress, hasRoomGhosts } from './progress'
+import { getCaptureProgress, hasRoomGhosts } from './progress'
 import CaptureWorker from './capture.worker?worker&inline'
 import { ghostBounds, mirroredPoint, opaqueAt, overlaps } from './capture-geometry'
 import type { Box, GhostPose, Point } from './capture-geometry'
@@ -10,6 +10,7 @@ type Ghost = GhostPose & { node:HTMLDivElement; born:number; phase:number; conta
 
 /** Owned by the room shell. Activation never requests camera permission. */
 export function mountMyRoomCapture(scene:HTMLElement) {
+  const roomProgress=()=>getCaptureProgress(scene.dataset.locationId)
   const events=new AbortController()
   const layer=document.createElement('div')
   layer.className='room-capture-layer';layer.setAttribute('aria-hidden','true')
@@ -59,7 +60,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     })
   }
   function spawn(now:number) {
-    if(!active||!alpha||ghosts.length>=3||captureProgress.count>=captureProgress.target)return false
+    if(!active||!alpha||ghosts.length>=3||roomProgress().count>=roomProgress().target)return false
     const avoid=reserved(),w=innerWidth,h=innerHeight
     for(let attempt=0;attempt<500;attempt++){
       const y=h*(.17+Math.random()*.65),depth=Math.max(0,Math.min(1,(y/h-.17)/.65))
@@ -83,7 +84,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     return {...ghost,x:ghost.x+(motion.matches?0:Math.sin(time*.65+ghost.phase)*3),y:ghost.y+(motion.matches?0:8*Math.pow(1-t,2)+Math.sin(time*.8+ghost.phase)*4)}
   }
   function catchGhost(ghost:Ghost,now:number) {
-    if(ghost.caught!==null||ghost.lifecycle==='capturing'||captureProgress.count>=captureProgress.target)return
+    if(ghost.caught!==null||ghost.lifecycle==='capturing'||roomProgress().count>=roomProgress().target)return
     if(loadout.weapon==='yoyo'){
       ghost.frozen=poseAt(ghost,now);ghost.lifecycle='capturing';ghost.captureStart=now;ghost.contact=0;ghost.node.dataset.state='capturing'
       ghost.lasso=createYoyoLasso(layer,ghost.frozen,ghost.id);ghost.lasso.update(0);return
@@ -91,13 +92,13 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     finishCapture(ghost,now)
   }
   function finishCapture(ghost:Ghost,now:number) {
-    if(ghost.caught!==null||captureProgress.count>=captureProgress.target)return
+    if(ghost.caught!==null||roomProgress().count>=roomProgress().target)return
     if(ghost.lifecycle==='capturing')ghost.node.hidden=true
     ghost.lasso?.dispose();ghost.lasso=undefined
     ghost.caught=now;ghost.lifecycle='captured';ghost.node.dataset.state='captured';ghost.contact=0;ghost.node.classList.add('is-captured')
-    captureProgress.count++
-    scene.dispatchEvent(new CustomEvent('capture:success',{bubbles:true,detail:{count:captureProgress.count}}))
-    if(captureProgress.count===captureProgress.target){replacements=[];for(const other of ghosts)if(other.caught===null){other.lasso?.dispose();other.lasso=undefined;other.caught=now;other.lifecycle='departing';other.node.dataset.state='departing';other.node.classList.add('is-departing')}stopTracking();controls.hidden=true}
+    roomProgress().count++
+    scene.dispatchEvent(new CustomEvent('capture:success',{bubbles:true,detail:{count:roomProgress().count}}))
+    if(roomProgress().count===roomProgress().target){replacements=[];for(const other of ghosts)if(other.caught===null){other.lasso?.dispose();other.lasso=undefined;other.caught=now;other.lifecycle='departing';other.node.dataset.state='departing';other.node.classList.add('is-departing')}stopTracking();controls.hidden=true}
     else replacements.push({id:ghost.id,at:now+2000+Math.random()*2000})
     say('유령을 잡았어요! 다른 유령에 검지를 가져가세요.')
   }
@@ -128,7 +129,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
         }).catch(()=>{if(token===session)busy=false})
       }
     }
-    if(captureProgress.count>=captureProgress.target){replacements=[];for(const g of ghosts)if(g.caught===null){g.lasso?.dispose();g.lasso=undefined;g.caught=now;g.lifecycle='departing';g.node.classList.add('is-departing')}if(state!=='off')stopTracking();controls.hidden=true}
+    if(roomProgress().count>=roomProgress().target){replacements=[];for(const g of ghosts)if(g.caught===null){g.lasso?.dispose();g.lasso=undefined;g.caught=now;g.lifecycle='departing';g.node.classList.add('is-departing')}if(state!=='off')stopTracking();controls.hidden=true}
     for(const ghost of ghosts){
       const pose=poseAt(ghost,now)
       ghost.node.style.transform=`translate(${pose.x-ghost.width/2}px,${pose.y-ghost.height/2}px) rotate(${ghost.rotation}rad) scaleX(${ghost.flip})`
@@ -144,7 +145,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
         if(progress>=1)finishCapture(ghost,now)
         continue
       }
-      if(ghost.caught===null&&now>=ghost.expires&&captureProgress.count<captureProgress.target){ghost.caught=now;ghost.lifecycle='departing';ghost.node.dataset.state='departing';ghost.node.classList.add('is-departing');replacements.push({id:ghost.id,at:now+2000+Math.random()*2000})}
+      if(ghost.caught===null&&now>=ghost.expires&&roomProgress().count<roomProgress().target){ghost.caught=now;ghost.lifecycle='departing';ghost.node.dataset.state='departing';ghost.node.classList.add('is-departing');replacements.push({id:ghost.id,at:now+2000+Math.random()*2000})}
       if(ghost.caught!==null){if(now-ghost.caught>=300)ghost.node.remove();continue}
       const touching=state==='running'&&aim&&now-ghost.born>=ghost.duration&&alpha&&opaqueAt(aim,pose,alpha,image.naturalWidth,image.naturalHeight)
       if(touching){if(!ghost.contact)ghost.contact=now;if(now-ghost.contact>=150)catchGhost(ghost,now)}else ghost.contact=0
@@ -158,7 +159,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   }
   function resetField() {
     ghosts.forEach(ghost=>{ghost.lasso?.dispose();ghost.node.remove()});ghosts=[];replacements=[];loseHand()
-    if(!active||!alpha||captureProgress.count>=captureProgress.target)return
+    if(!active||!alpha||roomProgress().count>=roomProgress().target)return
     const now=performance.now();spawn(now);for(let i=1;i<3;i++)replacements.push({id:`initial-${i}`,at:now+i*(450+Math.random()*300)});if(!ghosts.length)replacements.push({id:'initial-0',at:now+500})
   }
   function pause() {
@@ -170,7 +171,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     if(pausedAt===null){activate();return}
     const delta=performance.now()-pausedAt;pausedAt=null
     for(const g of ghosts){g.born+=delta;g.expires+=delta;if(g.caught!==null)g.caught+=delta;if(g.captureStart!==undefined)g.captureStart+=delta}
-    replacements.forEach(r=>{r.at+=delta});active=true;layer.hidden=false;controls.hidden=captureProgress.count>=captureProgress.target;lastTick=performance.now();animationFrame=requestAnimationFrame(tick)
+    replacements.forEach(r=>{r.at+=delta});active=true;layer.hidden=false;controls.hidden=roomProgress().count>=roomProgress().target;lastTick=performance.now();animationFrame=requestAnimationFrame(tick)
   }
   function deactivate() {
     pausedAt=null;layer.hidden=false
@@ -180,12 +181,12 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   }
   function activate() {
     if(active||disposed)return
-    active=true;controls.hidden=captureProgress.count>=captureProgress.target;lastTick=performance.now();animationFrame=requestAnimationFrame(tick)
+    active=true;controls.hidden=roomProgress().count>=roomProgress().target;lastTick=performance.now();animationFrame=requestAnimationFrame(tick)
     say(loadout.weapon==='yoyo'?'요요 장착! 검지로 닿거나 유령을 클릭해 올가미로 잡으세요.':'검지로 닿거나 유령을 클릭하면 잡을 수 있어요.')
     void loadSprite().then(()=>{if(active&&!disposed)resetField()}).catch(()=>{if(active){start.disabled=true;say('유령 이미지를 불러오지 못했어요. 새로고침 후 다시 시도해주세요.')}})
   }
   async function startTracking() {
-    if(!active||state!=='off'||captureProgress.count>=captureProgress.target)return
+    if(!active||state!=='off'||roomProgress().count>=roomProgress().target)return
     stopTracking();state='loading';const token=session
     start.disabled=true;stop.hidden=false;say('카메라 권한을 확인하고 있어요…')
     let stage:'camera'|'model'='camera'
@@ -230,7 +231,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   // Text changes after one capture must never delete or relocate other ghosts.
   // Resize is the only layout change that rebuilds positions.
   scene.addEventListener('click',event=>{
-    if(!active||captureProgress.count>=captureProgress.target)return
+    if(!active||roomProgress().count>=roomProgress().target)return
     if((event.target as Element).closest('button,.room-capture-controls'))return
     const point={x:event.clientX,y:event.clientY},now=performance.now()
     const hit=[...ghosts].reverse().find(g=>g.caught===null&&g.lifecycle!=='capturing'&&now-g.born>=g.duration&&alpha&&opaqueAt(point,poseAt(g,now),alpha,image.naturalWidth,image.naturalHeight))

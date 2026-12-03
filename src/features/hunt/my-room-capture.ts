@@ -1,7 +1,7 @@
 import './my-room-capture.css'
 import { loadout } from '../../core/loadout'
 import { createYoyoLasso } from './yoyo-lasso'
-import { captureProgress } from './progress'
+import { captureProgress, hasRoomGhosts } from './progress'
 import CaptureWorker from './capture.worker?worker&inline'
 import { ghostBounds, mirroredPoint, opaqueAt, overlaps } from './capture-geometry'
 import type { Box, GhostPose, Point } from './capture-geometry'
@@ -15,7 +15,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   layer.className='room-capture-layer';layer.setAttribute('aria-hidden','true')
   scene.insertBefore(layer,scene.querySelector('.hunt-hud'))
   const controls=document.createElement('section')
-  controls.className='room-capture-controls';controls.hidden=true;controls.setAttribute('aria-label','My Room 손으로 유령 잡기')
+  controls.className='room-capture-controls';controls.hidden=true;controls.setAttribute('aria-label','손으로 유령 잡기')
   controls.innerHTML='<button class="room-capture-start" type="button">손으로 유령 잡기 시작</button><button class="room-capture-stop" type="button" hidden>핸드트래킹 종료</button><p class="room-capture-note">카메라 영상은 표시되지 않아요. 브라우저 안에서만 처리해요.</p><p class="room-capture-state" role="status" aria-live="polite"></p>'
   scene.append(controls)
   const start=controls.querySelector<HTMLButtonElement>('.room-capture-start')!,stop=controls.querySelector<HTMLButtonElement>('.room-capture-stop')!,message=controls.querySelector<HTMLElement>('.room-capture-state')!
@@ -23,6 +23,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   const cursor=document.createElement('div');cursor.className='room-capture-aim';cursor.hidden=true;cursor.setAttribute('aria-hidden','true');scene.append(cursor)
   const image=new Image();image.src='/hunt/my-room-ghost.png'
   let alpha:Uint8Array|undefined, assetPromise:Promise<void>|undefined
+  let pausedAt:number|null=null
   let active=false,disposed=false,ghosts:Ghost[]=[],replacements:{id:string;at:number}[]=[],animationFrame=0,lastTick=0
   let state:'off'|'loading'|'running'='off',worker:Worker|undefined,stream:MediaStream|undefined
   let session=0,busy=false,lastVideoTime=-1,lastSent=0,lastResult=0,modelTimeout=0,rejectReady:((reason:Error)=>void)|undefined
@@ -53,7 +54,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     await assetPromise
   }
   function reserved():Box[] {
-    return [...scene.querySelectorAll<HTMLElement>('.hunt-id,.hunt-counter,.hunt-logo,.hunt-detector,.hunt-todo,.hunt-location,.hunt-arrow,.room-capture-controls')].filter(node=>!node.hidden).map(node=>{
+    return [...scene.querySelectorAll<HTMLElement>('.hunt-id,.hunt-counter,.hunt-logo,.hunt-detector,.hunt-todo,.hunt-location,.hunt-arrow,.room-capture-controls,.disco-dj,.disco-object')].filter(node=>!node.hidden).map(node=>{
       const r=node.getBoundingClientRect();return {left:r.left-12,top:r.top-12,right:r.right+12,bottom:r.bottom+12}
     })
   }
@@ -127,6 +128,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
         }).catch(()=>{if(token===session)busy=false})
       }
     }
+    if(captureProgress.count>=captureProgress.target){replacements=[];for(const g of ghosts)if(g.caught===null){g.lasso?.dispose();g.lasso=undefined;g.caught=now;g.lifecycle='departing';g.node.classList.add('is-departing')}if(state!=='off')stopTracking();controls.hidden=true}
     for(const ghost of ghosts){
       const pose=poseAt(ghost,now)
       ghost.node.style.transform=`translate(${pose.x-ghost.width/2}px,${pose.y-ghost.height/2}px) rotate(${ghost.rotation}rad) scaleX(${ghost.flip})`
@@ -159,7 +161,20 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     if(!active||!alpha||captureProgress.count>=captureProgress.target)return
     const now=performance.now();spawn(now);for(let i=1;i<3;i++)replacements.push({id:`initial-${i}`,at:now+i*(450+Math.random()*300)});if(!ghosts.length)replacements.push({id:'initial-0',at:now+500})
   }
+  function pause() {
+    if(!active||pausedAt!==null)return
+    pausedAt=performance.now();active=false;cancelAnimationFrame(animationFrame);animationFrame=0
+    layer.hidden=true;controls.hidden=true;stopTracking()
+  }
+  function resume() {
+    if(pausedAt===null){activate();return}
+    const delta=performance.now()-pausedAt;pausedAt=null
+    for(const g of ghosts){g.born+=delta;g.expires+=delta;if(g.caught!==null)g.caught+=delta;if(g.captureStart!==undefined)g.captureStart+=delta}
+    replacements.forEach(r=>{r.at+=delta});active=true;layer.hidden=false;controls.hidden=captureProgress.count>=captureProgress.target;lastTick=performance.now();animationFrame=requestAnimationFrame(tick)
+  }
   function deactivate() {
+    pausedAt=null;layer.hidden=false
+
     active=false;cancelAnimationFrame(animationFrame);animationFrame=0
     stopTracking();ghosts.forEach(ghost=>{ghost.lasso?.dispose();ghost.node.remove()});ghosts=[];replacements=[];controls.hidden=true;say('')
   }
@@ -223,9 +238,9 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   },{signal:events.signal})
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){deactivate()}
-    else if(scene.dataset.locationId==='my-room'&&scene.classList.contains('hunt--visible')&&!scene.closest('[hidden]')&&!scene.querySelector<HTMLElement>('.hunt-hud')?.inert){activate()}
+    else if(hasRoomGhosts(scene.dataset.locationId)&&scene.classList.contains('hunt--visible')&&!scene.closest('[hidden]')&&!scene.querySelector<HTMLElement>('.hunt-hud')?.inert){activate()}
   },{signal:events.signal})
   window.addEventListener('pagehide',deactivate,{signal:events.signal})
-  window.addEventListener('pageshow',event=>{if(event.persisted&&scene.dataset.locationId==='my-room'&&!scene.closest('[hidden]')&&!scene.querySelector<HTMLElement>('.hunt-hud')?.inert)activate()},{signal:events.signal})
-  return {activate,deactivate,dispose(){disposed=true;deactivate();events.abort();layer.remove();controls.remove();video.remove();cursor.remove()}}
+  window.addEventListener('pageshow',event=>{if(event.persisted&&hasRoomGhosts(scene.dataset.locationId)&&!scene.closest('[hidden]')&&!scene.querySelector<HTMLElement>('.hunt-hud')?.inert)activate()},{signal:events.signal})
+  return {activate,deactivate,pause,resume,dispose(){disposed=true;deactivate();events.abort();layer.remove();controls.remove();video.remove();cursor.remove()}}
 }

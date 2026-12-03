@@ -1,3 +1,4 @@
+import { discoProgress } from './progress'
 import './living-room-disco.css'
 const colors=['255,105,201','106,215,255','180,255,107','255,232,107']
 /** PNG surface reprojection, not rotation of the hanger or whole photograph. */
@@ -11,7 +12,7 @@ export function mountLivingRoomDisco(scene:HTMLElement,onPlay:()=>void=()=>{}){
    <img class="disco-dj-booth" src="/disco/booth.png" width="580" height="405" alt="" draggable="false" />
   </div>`
  scene.insertBefore(root,scene.querySelector('.room-capture-layer')??scene.querySelector('.hunt-hud'))
- root.querySelector('button')!.addEventListener('click',onPlay,{signal:events.signal})
+ root.querySelector('button')!.addEventListener('click',()=>{if(!discoProgress.captured)onPlay()},{signal:events.signal})
  const light=root.querySelector<HTMLCanvasElement>('.disco-light')!,surface=root.querySelector<HTMLCanvasElement>('.disco-sphere canvas')!,image=root.querySelector<HTMLImageElement>('img')!
  const ctx=light.getContext('2d')!,sphere=surface.getContext('2d')!,pixels=sphere.createImageData(192,192)
  let gaming=false
@@ -78,8 +79,11 @@ export function mountLivingRoomDisco(scene:HTMLElement,onPlay:()=>void=()=>{}){
  window.addEventListener('resize',()=>{if(wanted)start()},{signal:events.signal})
  document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(frame);frame=0}else start()},{signal:events.signal})
  motion.addEventListener('change',start,{signal:events.signal})
+ function refresh(){root.dataset.captured=String(discoProgress.captured);root.querySelector<HTMLButtonElement>('button')!.disabled=discoProgress.captured}
+ refresh()
  return {
-  activate(){if(disposed||wanted)return;wanted=true;root.hidden=false;root.dataset.running='true';start();void ready.then(()=>{if(wanted&&!disposed)start()})},
+  refresh,
+  activate(){if(disposed||wanted)return;wanted=true;refresh();root.hidden=false;root.dataset.running='true';start();void ready.then(()=>{if(wanted&&!disposed)start()})},
   game(active:boolean){gaming=active;if(active){cancelAnimationFrame(frame);frame=0;ctx.clearRect(0,0,innerWidth,innerHeight)}else start()},
   deactivate,
   dispose(){disposed=true;deactivate();events.abort();root.remove()},

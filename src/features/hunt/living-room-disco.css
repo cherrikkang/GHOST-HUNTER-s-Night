@@ -15,3 +15,4 @@
   72%{transform:translateY(0) rotate(1.7deg) scale(.999,1.006);animation-timing-function:ease-in-out}
 }
 @media(prefers-reduced-motion:reduce){.living-disco[data-running=true] .disco-dj-ghost{animation:none;will-change:auto}}
+.living-disco[data-captured=true] .disco-dj-ghost,.living-disco[data-captured=true] .disco-dj-trigger{display:none}

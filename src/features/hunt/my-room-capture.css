@@ -23,3 +23,4 @@
 .room-ghost.is-departing img{animation:room-ghost-depart 300ms ease-out both}@keyframes room-ghost-depart{to{opacity:0;transform:translateY(-8px)}}
 
 .room-ghost{z-index:1}.yoyo-lasso{position:absolute;pointer-events:none;overflow:visible;filter:drop-shadow(0 0 3px #b7ff5d99)}.yoyo-lasso path{fill:none;stroke:#c0ff55;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}.yoyo-lasso-back{z-index:0;opacity:.8}.yoyo-lasso-front{z-index:2}.room-ghost[data-state=capturing] img{transform-origin:center;will-change:transform,opacity}
+.room-capture-layer[hidden]{display:none!important}

@@ -1,6 +1,6 @@
 import { mountRhythm } from './rhythm'
 import { mountLivingRoomDisco } from './living-room-disco'
-import { captureProgress } from './progress'
+import { captureProgress, hasRoomGhosts, captureDisco } from './progress'
 import { huntLocations, myRoom, type HuntLocation } from './locations'
 import { mountMyRoomCapture } from './my-room-capture'
 
@@ -34,7 +34,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   const hud = host.querySelector<HTMLElement>('.hunt-hud')!
   const capture = mountMyRoomCapture(scene)
   const disco = mountLivingRoomDisco(scene,()=>{void rhythm.open()})
-  const rhythm = mountRhythm(scene,active=>{hud.inert=active;disco.game(active)})
+  const rhythm = mountRhythm(scene,active=>{hud.inert=active;disco.game(active);if(active)capture.pause();else capture.resume()},()=>{if(captureDisco()){disco.refresh();scene.dispatchEvent(new CustomEvent('capture:success'))}})
   scene.addEventListener('capture:success',()=>{scene.querySelector('output')!.textContent=`${captureProgress.count}/10`},{signal:controller.signal})
   const backgrounds = [...host.querySelectorAll<HTMLImageElement>('.hunt-background')]
   const labels = [...host.querySelectorAll<HTMLImageElement>('.hunt-location-image')]
@@ -135,13 +135,13 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       location = next
       scene.dataset.locationId = next.id
       scene.setAttribute('aria-label', `유령 사냥 — ${next.name}`)
-      if (ready && next.id === myRoom.id) capture.activate()
+      if (ready && hasRoomGhosts(next.id)) capture.activate()
       if (ready && next.id === 'living-room') disco.activate()
       host.dispatchEvent(new CustomEvent('hunt:locationchange', { detail: { locationId: next.id, name: next.name } }))
     } finally {
       if (!disposed && epoch === navigationEpoch) {
         scene.dataset.transitioning = 'false'
-        if (ready && !suspended && location.id === myRoom.id) capture.activate()
+        if (ready && !suspended && hasRoomGhosts(location.id)) capture.activate()
         if (ready && !suspended && location.id === 'living-room') disco.activate()
       }
     }
@@ -159,7 +159,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   const enable = () => {
     if (disposed || ready) return
     ready = true
-    if (location.id === myRoom.id) capture.activate()
+    if (hasRoomGhosts(location.id)) capture.activate()
     if (location.id === 'living-room') disco.activate()
     clearTimeout(revealTimer)
     hud.inert = false
@@ -215,7 +215,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     resume(focusAction: 'id' | 'detector' | 'todo' = 'todo') {
       if (disposed) return
       suspended = false
-      if (location.id === myRoom.id) capture.activate()
+      if (hasRoomGhosts(location.id)) capture.activate()
     if (location.id === 'living-room') disco.activate()
       hud.inert = false
       hud.removeAttribute('aria-hidden')

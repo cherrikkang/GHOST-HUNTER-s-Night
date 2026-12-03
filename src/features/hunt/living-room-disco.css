@@ -1,3 +1,17 @@
 .living-disco{position:absolute;inset:0;z-index:1;pointer-events:none!important;overflow:hidden}.living-disco[hidden]{display:none!important}.disco-light{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen;pointer-events:none}.disco-object{position:absolute;width:var(--disco-width);height:calc(var(--disco-width)*475/382);left:50%;top:-4px;transform:translateX(-44.9%);pointer-events:none}.disco-hanger{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;clip-path:polygon(30% 0,61% 0,57% 6%,50% 7%,50% 22%,61% 25%,65% 32%,28% 32%,30% 27%,42% 24%,43% 7%,38% 6%)}.disco-sphere{position:absolute;left:3.93%;top:30.53%;width:81.94%;height:65.9%;border-radius:50%;filter:drop-shadow(0 3px 4px #0008)}.disco-sphere canvas{display:block;width:100%;height:100%;border-radius:50%}.disco-sphere::after{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(ellipse at 34% 23%,#fff5,transparent 22%),radial-gradient(ellipse at 45% 42%,transparent 50%,#08001488 99%);opacity:.6;pointer-events:none}
 .disco-object{top:32px}.disco-object::before{content:'';position:absolute;left:44.2%;bottom:99%;height:44px;width:2.8%;background:linear-gradient(90deg,#17121b,#4c414a 55%,#110e15);pointer-events:none}
 @media(max-aspect-ratio:4/5){.disco-object{top:120px}.disco-object::before{height:132px}}
+
+/* Decorative DJ: separate from capturable ghosts and behind the fixed booth.
+   All internal dimensions are relative to this one responsive placement group. */
+.disco-dj{position:absolute;left:var(--dj-left);top:var(--dj-top);width:var(--dj-width);aspect-ratio:580/700;pointer-events:none;isolation:isolate}
+.disco-dj img{position:absolute;display:block;height:auto;pointer-events:none;user-select:none}
+.disco-dj-ghost{left:28%;top:0;width:72%;z-index:0;transform-origin:50% 84%}
+.disco-dj-booth{left:0;bottom:0;width:100%;z-index:1}
+.living-disco[data-running=true] .disco-dj-ghost{animation:disco-dj-beat 600ms infinite;will-change:transform}
+@keyframes disco-dj-beat{
+  0%,100%{transform:translateY(0) rotate(-1.7deg) scale(.999,1.006);animation-timing-function:cubic-bezier(.4,0,.7,1)}
+  38%{transform:translateY(var(--dj-bounce)) rotate(.7deg) scale(1.006,.983);animation-timing-function:cubic-bezier(.15,.65,.3,1)}
+  72%{transform:translateY(0) rotate(1.7deg) scale(.999,1.006);animation-timing-function:ease-in-out}
+}
+@media(prefers-reduced-motion:reduce){.living-disco[data-running=true] .disco-dj-ghost{animation:none;will-change:auto}}

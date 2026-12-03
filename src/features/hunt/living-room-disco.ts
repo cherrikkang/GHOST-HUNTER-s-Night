@@ -4,7 +4,12 @@ const colors=['255,105,201','106,215,255','180,255,107','255,232,107']
 export function mountLivingRoomDisco(scene:HTMLElement){
  const events=new AbortController(),motion=matchMedia('(prefers-reduced-motion: reduce)')
  const root=document.createElement('div');root.className='living-disco';root.hidden=true;root.setAttribute('aria-hidden','true')
- root.innerHTML='<canvas class="disco-light"></canvas><div class="disco-object"><img class="disco-hanger" src="/disco/ball.png" alt="" draggable="false" /><div class="disco-sphere"><canvas width="192" height="192"></canvas></div></div>'
+ root.innerHTML=`<canvas class="disco-light"></canvas>
+  <div class="disco-object"><img class="disco-hanger" src="/disco/ball.png" alt="" draggable="false" /><div class="disco-sphere"><canvas width="192" height="192"></canvas></div></div>
+  <div class="disco-dj">
+   <img class="disco-dj-ghost" src="/disco/dj-ghost.png" width="410" height="386" alt="" draggable="false" />
+   <img class="disco-dj-booth" src="/disco/booth.png" width="580" height="405" alt="" draggable="false" />
+  </div>`
  scene.insertBefore(root,scene.querySelector('.room-capture-layer')??scene.querySelector('.hunt-hud'))
  const light=root.querySelector<HTMLCanvasElement>('.disco-light')!,surface=root.querySelector<HTMLCanvasElement>('.disco-sphere canvas')!,image=root.querySelector<HTMLImageElement>('img')!
  const ctx=light.getContext('2d')!,sphere=surface.getContext('2d')!,pixels=sphere.createImageData(192,192)
@@ -14,6 +19,16 @@ export function mountLivingRoomDisco(scene:HTMLElement){
   const dpr=Math.min(devicePixelRatio||1,1.5);light.width=Math.round(innerWidth*dpr);light.height=Math.round(innerHeight*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)
   const scale=Math.max(innerWidth/2880,innerHeight/1800);sceneWidth=2880*scale;sceneHeight=1800*scale;offsetX=(innerWidth-sceneWidth)/2;offsetY=(innerHeight-sceneHeight)/2
   const width=Math.min(sceneWidth*.125,innerWidth*.23,250);root.style.setProperty('--disco-width',width+'px');origin={x:innerWidth/2,y:(innerWidth/innerHeight<.8?120:32)+width*301/382}
+  // Anchor to the same cover-scaled room as the furniture. On narrow screens,
+  // keep the entire pair visible, preserving all coordinates inside the group.
+  const djWidth=Math.min(sceneWidth*.203,innerWidth*.44,innerHeight*.47)
+  const djHeight=djWidth*700/580,margin=innerWidth*.025
+  const left=Math.max(margin,Math.min(offsetX+sceneWidth*.595,innerWidth-djWidth-margin))
+  const top=Math.max(innerHeight*(innerWidth/innerHeight<.8?.43:.28),Math.min(offsetY+sceneHeight*.294,innerHeight*.82-djHeight))
+  root.style.setProperty('--dj-width',djWidth+'px')
+  root.style.setProperty('--dj-left',left+'px')
+  root.style.setProperty('--dj-top',top+'px')
+  root.style.setProperty('--dj-bounce',Math.min(12,djWidth/429*10)+'px')
  }
  function paintSurface(t:number){
   if(!source)return

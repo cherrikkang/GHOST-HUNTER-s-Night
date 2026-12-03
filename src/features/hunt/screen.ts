@@ -1,3 +1,4 @@
+import { mountRhythm } from './rhythm'
 import { mountLivingRoomDisco } from './living-room-disco'
 import { captureProgress } from './progress'
 import { huntLocations, myRoom, type HuntLocation } from './locations'
@@ -32,7 +33,8 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   const scene = host.querySelector<HTMLElement>('.hunt')!
   const hud = host.querySelector<HTMLElement>('.hunt-hud')!
   const capture = mountMyRoomCapture(scene)
-  const disco = mountLivingRoomDisco(scene)
+  const disco = mountLivingRoomDisco(scene,()=>{void rhythm.open()})
+  const rhythm = mountRhythm(scene,active=>{hud.inert=active;disco.game(active)})
   scene.addEventListener('capture:success',()=>{scene.querySelector('output')!.textContent=`${captureProgress.count}/10`},{signal:controller.signal})
   const backgrounds = [...host.querySelectorAll<HTMLImageElement>('.hunt-background')]
   const labels = [...host.querySelectorAll<HTMLImageElement>('.hunt-location-image')]
@@ -244,6 +246,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     dispose() {
       disposed = true
       capture.dispose()
+      rhythm.dispose()
       disco.dispose()
       controller.abort()
       buttonSizes.disconnect()

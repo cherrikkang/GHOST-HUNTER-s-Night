@@ -1,18 +1,20 @@
 import './living-room-disco.css'
 const colors=['255,105,201','106,215,255','180,255,107','255,232,107']
 /** PNG surface reprojection, not rotation of the hanger or whole photograph. */
-export function mountLivingRoomDisco(scene:HTMLElement){
+export function mountLivingRoomDisco(scene:HTMLElement,onPlay:()=>void=()=>{}){
  const events=new AbortController(),motion=matchMedia('(prefers-reduced-motion: reduce)')
  const root=document.createElement('div');root.className='living-disco';root.hidden=true;root.setAttribute('aria-hidden','true')
  root.innerHTML=`<canvas class="disco-light"></canvas>
   <div class="disco-object"><img class="disco-hanger" src="/disco/ball.png" alt="" draggable="false" /><div class="disco-sphere"><canvas width="192" height="192"></canvas></div></div>
-  <div class="disco-dj">
+  <div class="disco-dj"><button class="disco-dj-trigger" type="button" aria-label="디스코 리듬게임 시작"></button>
    <img class="disco-dj-ghost" src="/disco/dj-ghost.png" width="410" height="386" alt="" draggable="false" />
    <img class="disco-dj-booth" src="/disco/booth.png" width="580" height="405" alt="" draggable="false" />
   </div>`
  scene.insertBefore(root,scene.querySelector('.room-capture-layer')??scene.querySelector('.hunt-hud'))
+ root.querySelector('button')!.addEventListener('click',onPlay,{signal:events.signal})
  const light=root.querySelector<HTMLCanvasElement>('.disco-light')!,surface=root.querySelector<HTMLCanvasElement>('.disco-sphere canvas')!,image=root.querySelector<HTMLImageElement>('img')!
  const ctx=light.getContext('2d')!,sphere=surface.getContext('2d')!,pixels=sphere.createImageData(192,192)
+ let gaming=false
  let source:ImageData|undefined,wanted=false,disposed=false,frame=0,last=0,phase=0,origin={x:0,y:0},sceneWidth=0,sceneHeight=0,offsetX=0,offsetY=0
  const ready=image.decode().then(()=>{if(disposed)return;const c=document.createElement('canvas');c.width=382;c.height=475;const x=c.getContext('2d')!;x.drawImage(image,0,0,382,475);source=x.getImageData(0,0,382,475)}).catch(()=>{root.dataset.assetError='true'})
  function resize(){
@@ -67,17 +69,18 @@ export function mountLivingRoomDisco(scene:HTMLElement){
   paintSurface(t)
  }
  function tick(now:number){
-  frame=0;if(!wanted||disposed||document.hidden||motion.matches)return
+  frame=0;if(gaming||!wanted||disposed||document.hidden||motion.matches)return
   if(now-last>=33){phase+=(now-last<200?now-last:33)/12000*Math.PI*2;last=now;paint(phase)}
   frame=requestAnimationFrame(tick)
  }
- function start(){cancelAnimationFrame(frame);frame=0;if(!wanted||disposed||document.hidden)return;resize();paint(phase);last=performance.now();if(!motion.matches)frame=requestAnimationFrame(tick)}
+ function start(){cancelAnimationFrame(frame);frame=0;if(gaming||!wanted||disposed||document.hidden)return;resize();paint(phase);last=performance.now();if(!motion.matches)frame=requestAnimationFrame(tick)}
  function deactivate(){wanted=false;cancelAnimationFrame(frame);frame=0;root.hidden=true;ctx.clearRect(0,0,innerWidth,innerHeight);root.dataset.running='false'}
  window.addEventListener('resize',()=>{if(wanted)start()},{signal:events.signal})
  document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(frame);frame=0}else start()},{signal:events.signal})
  motion.addEventListener('change',start,{signal:events.signal})
  return {
   activate(){if(disposed||wanted)return;wanted=true;root.hidden=false;root.dataset.running='true';start();void ready.then(()=>{if(wanted&&!disposed)start()})},
+  game(active:boolean){gaming=active;if(active){cancelAnimationFrame(frame);frame=0;ctx.clearRect(0,0,innerWidth,innerHeight)}else start()},
   deactivate,
   dispose(){disposed=true;deactivate();events.abort();root.remove()},
  }

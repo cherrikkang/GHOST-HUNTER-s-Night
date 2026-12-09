@@ -5,3 +5,6 @@
 @media(max-aspect-ratio:4/5){.first-person-weapon[data-weapon=shotgun]{width:52vw;bottom:-10%}}
 
 .first-person-weapon[data-weapon=shotgun] img{transform:rotate(33.5deg)}
+
+/* Match the reference: muzzle raised toward the room, grip below the screen. */
+.first-person-weapon[data-weapon=blaster] img{transform:rotate(34deg)}

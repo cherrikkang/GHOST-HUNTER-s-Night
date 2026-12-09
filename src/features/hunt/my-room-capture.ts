@@ -1,3 +1,4 @@
+import { mountWeaponView } from './weapon-view'
 import './my-room-capture.css'
 import { loadout } from '../../core/loadout'
 import { createYoyoLasso } from './yoyo-lasso'
@@ -6,10 +7,12 @@ import CaptureWorker from './capture.worker?worker&inline'
 import { ghostBounds, mirroredPoint, opaqueAt, overlaps } from './capture-geometry'
 import type { Box, GhostPose, Point } from './capture-geometry'
 
-type Ghost = GhostPose & { node:HTMLDivElement; born:number; phase:number; contact:number; caught:number|null; id:string; lifecycle:'appearing'|'floating'|'capturing'|'captured'|'departing';captureStart?:number;frozen?:GhostPose;lasso?:ReturnType<typeof createYoyoLasso>; duration:number; expires:number }
+type Ghost = GhostPose & { node:HTMLDivElement; born:number; phase:number; contact:number; caught:number|null; id:string; lifecycle:'appearing'|'floating'|'capturing'|'captured'|'departing';captureStart?:number;frozen?:GhostPose;lasso?:ReturnType<typeof createYoyoLasso>; duration:number; expires:number;captureWeapon?:string;impacted?:boolean }
 
 /** Owned by the room shell. Activation never requests camera permission. */
 export function mountMyRoomCapture(scene:HTMLElement) {
+  const weaponView=mountWeaponView(scene)
+  let equipped=loadout.weapon
   const roomProgress=()=>getCaptureProgress(scene.dataset.locationId)
   const events=new AbortController()
   const layer=document.createElement('div')
@@ -85,6 +88,10 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   }
   function catchGhost(ghost:Ghost,now:number) {
     if(ghost.caught!==null||ghost.lifecycle==='capturing'||roomProgress().count>=roomProgress().target)return
+    if(loadout.weapon==='hammer'){
+      if(weaponView.busy())return
+      ghost.frozen=poseAt(ghost,now);ghost.lifecycle='capturing';ghost.captureWeapon='hammer';ghost.captureStart=now;ghost.contact=0;ghost.node.dataset.state='capturing';weaponView.begin(ghost.frozen,now);return
+    }
     if(loadout.weapon==='yoyo'){
       ghost.frozen=poseAt(ghost,now);ghost.lifecycle='capturing';ghost.captureStart=now;ghost.contact=0;ghost.node.dataset.state='capturing'
       ghost.lasso=createYoyoLasso(layer,ghost.frozen,ghost.id);ghost.lasso.update(0);return
@@ -114,6 +121,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   }
   function tick(now:number) {
     if(!active||disposed)return
+    if(equipped!==loadout.weapon){equipped=loadout.weapon;weaponView.sync();resetField()}
     const dt=Math.min((now-lastTick)/1000,.05);lastTick=now
     if(state==='running'){
       if(lastResult&&now-lastResult>320){loseHand();say('손을 보여주세요. 검지 끝으로 유령에 닿아보세요.')}
@@ -129,6 +137,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
         }).catch(()=>{if(token===session)busy=false})
       }
     }
+    weaponView.step(now,aim,dt)
     if(roomProgress().count>=roomProgress().target){replacements=[];for(const g of ghosts)if(g.caught===null){g.lasso?.dispose();g.lasso=undefined;g.caught=now;g.lifecycle='departing';g.node.classList.add('is-departing')}if(state!=='off')stopTracking();controls.hidden=true}
     for(const ghost of ghosts){
       const pose=poseAt(ghost,now)
@@ -137,6 +146,13 @@ export function mountMyRoomCapture(scene:HTMLElement) {
       ghost.node.style.opacity=String(progress)
       ghost.node.dataset.emerged=String(progress>=1)
       if(progress>=1&&ghost.lifecycle==='appearing'){ghost.lifecycle='floating';ghost.node.dataset.state='floating'}
+      if(ghost.lifecycle==='capturing'&&ghost.captureWeapon==='hammer'){
+        const p=Math.min(1,(now-ghost.captureStart!)/700),sprite=ghost.node.querySelector('img')!
+        if(p>=.46&&!ghost.impacted){ghost.impacted=true;weaponView.impact(ghost.frozen!,ghost.width)}
+        const shrink=Math.max(0,(p-.46)/.54);sprite.style.transform=`scale(${1-shrink*.95})`;sprite.style.opacity=String(1-shrink);sprite.style.filter=p>=.46?'brightness(1.8)':''
+        if(p>=1)finishCapture(ghost,now)
+        continue
+      }
       if(ghost.lifecycle==='capturing'){
         const progress=Math.min(1,(now-ghost.captureStart!)/1000)
         ghost.lasso?.update(progress)
@@ -164,16 +180,20 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   }
   function pause() {
     if(!active||pausedAt!==null)return
+    weaponView.setVisible(false)
+    for(const g of ghosts)if(g.captureWeapon==='hammer'&&g.lifecycle==='capturing'){g.lifecycle='floating';g.node.dataset.state='floating';g.frozen=undefined;g.captureWeapon=undefined;g.captureStart=undefined;g.impacted=false;g.node.querySelector('img')!.removeAttribute('style')}
     pausedAt=performance.now();active=false;cancelAnimationFrame(animationFrame);animationFrame=0
     layer.hidden=true;controls.hidden=true;stopTracking()
   }
   function resume() {
     if(pausedAt===null){activate();return}
+    weaponView.setVisible(true)
     const delta=performance.now()-pausedAt;pausedAt=null
     for(const g of ghosts){g.born+=delta;g.expires+=delta;if(g.caught!==null)g.caught+=delta;if(g.captureStart!==undefined)g.captureStart+=delta}
     replacements.forEach(r=>{r.at+=delta});active=true;layer.hidden=false;controls.hidden=roomProgress().count>=roomProgress().target;lastTick=performance.now();animationFrame=requestAnimationFrame(tick)
   }
   function deactivate() {
+    weaponView.setVisible(false)
     pausedAt=null;layer.hidden=false
 
     active=false;cancelAnimationFrame(animationFrame);animationFrame=0
@@ -181,6 +201,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   }
   function activate() {
     if(active||disposed)return
+    equipped=loadout.weapon;weaponView.sync();weaponView.setVisible(true)
     active=true;controls.hidden=roomProgress().count>=roomProgress().target;lastTick=performance.now();animationFrame=requestAnimationFrame(tick)
     say(loadout.weapon==='yoyo'?'요요 장착! 검지로 닿거나 유령을 클릭해 올가미로 잡으세요.':'검지로 닿거나 유령을 클릭하면 잡을 수 있어요.')
     void loadSprite().then(()=>{if(active&&!disposed)resetField()}).catch(()=>{if(active){start.disabled=true;say('유령 이미지를 불러오지 못했어요. 새로고침 후 다시 시도해주세요.')}})
@@ -227,13 +248,15 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   }
   start.addEventListener('click',event=>{event.stopPropagation();void startTracking()},{signal:events.signal})
   stop.addEventListener('click',event=>{event.stopPropagation();stopTracking();say('핸드트래킹을 종료했어요. 시작 버튼으로 다시 켤 수 있어요.')},{signal:events.signal})
+  scene.addEventListener('pointermove',event=>{if(!active||state!=='off')return;aim=goal={x:event.clientX,y:event.clientY};cursor.hidden=false;cursor.style.transform=`translate(${aim.x}px,${aim.y}px)`},{signal:events.signal})
+  scene.addEventListener('pointerleave',()=>{if(state==='off')loseHand()},{signal:events.signal})
   window.addEventListener('resize',()=>{if(active)resetField()},{signal:events.signal})
   // Text changes after one capture must never delete or relocate other ghosts.
   // Resize is the only layout change that rebuilds positions.
   scene.addEventListener('click',event=>{
     if(!active||roomProgress().count>=roomProgress().target)return
     if((event.target as Element).closest('button,.room-capture-controls'))return
-    const point={x:event.clientX,y:event.clientY},now=performance.now()
+    const point={x:event.clientX,y:event.clientY},now=performance.now();if(state==='off'){aim=goal=point;cursor.hidden=false;cursor.style.transform=`translate(${point.x}px,${point.y}px)`}
     const hit=[...ghosts].reverse().find(g=>g.caught===null&&g.lifecycle!=='capturing'&&now-g.born>=g.duration&&alpha&&opaqueAt(point,poseAt(g,now),alpha,image.naturalWidth,image.naturalHeight))
     if(hit){event.stopPropagation();catchGhost(hit,now)}
   },{signal:events.signal})
@@ -243,5 +266,5 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   },{signal:events.signal})
   window.addEventListener('pagehide',deactivate,{signal:events.signal})
   window.addEventListener('pageshow',event=>{if(event.persisted&&hasRoomGhosts(scene.dataset.locationId)&&!scene.closest('[hidden]')&&!scene.querySelector<HTMLElement>('.hunt-hud')?.inert)activate()},{signal:events.signal})
-  return {activate,deactivate,pause,resume,dispose(){disposed=true;deactivate();events.abort();layer.remove();controls.remove();video.remove();cursor.remove()}}
+  return {activate,deactivate,pause,resume,dispose(){disposed=true;deactivate();weaponView.dispose();events.abort();layer.remove();controls.remove();video.remove();cursor.remove()}}
 }

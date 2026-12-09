@@ -1,0 +1,6 @@
+Google MediaPipe Face Landmarker (float16, version 1) and Selfie Segmenter
+(float16) are bundled without modification, Apache-2.0.
+https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite
+MediaPipe license and third-party notices: ../../hand-tracking/LICENSE.txt
+All inference is browser-local; no video frames are uploaded or recorded.

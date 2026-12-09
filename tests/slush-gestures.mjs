@@ -1,0 +1,18 @@
+import fs from'node:fs/promises';import{stripTypeScriptTypes}from'node:module';import assert from'node:assert/strict';
+const root=new URL('..',import.meta.url).pathname.replace(/\/$/,'');
+const strip=s=>stripTypeScriptTypes(s.replace(/^import .*$/gm,'').replace(/export /g,''),{mode:'strip'});
+const source=strip(await fs.readFile(root+'/src/features/slush/drag.ts','utf8'))+strip(await fs.readFile(root+'/src/features/slush/gestures.ts','utf8'));
+const {MouthCycle,FistCycle}=new Function(source+';return{MouthCycle,FistCycle}')();
+const m=new MouthCycle();let now=100,count=0;
+const feed=(ratio,ms)=>{for(let i=0;i<ms;i+=50){now+=50;if(m.update(ratio,now))count++}};
+feed(.02,2000);assert.equal(m.phase,'open');feed(.38,2000);assert.equal(m.phase,'ready');
+feed(.02,700);for(let i=0;i<8;i++){feed(.12,150);feed(.02,250)}assert.equal(count,0,'ordinary small speech');
+for(let i=0;i<4;i++){feed(.39,180);feed(.02,500)}assert.equal(count,0,'brief large speech');
+feed(.02,700);feed(.39,4000);assert.equal(count,0,'held mouth never repeats');feed(.02,550);assert.equal(count,1);feed(.02,2000);assert.equal(count,1);
+feed(.39,800);m.lost();feed(.39,700);feed(.02,600);assert.equal(count,1,'loss disarms cycle');feed(.39,800);feed(.02,600);assert.equal(count,2);
+m.resetCycle();feed(.02,1400);feed(.39,800);m.resetCycle();feed(.02,600);assert.equal(count,2,'mode switching disarms');
+m.recalibrate();assert.equal(m.phase,'closed');
+const f=new FistCycle();let t=0,hits=0;const hand=(x,y,ms,fist=true,scale=.1)=>{for(let i=0;i<ms;i+=50){t+=50;if(f.update({x,y,scale,fist},t))hits++}};
+hand(.5,.5,900);assert.equal(hits,0);hand(.65,.5,350);hand(.5,.5,350);assert.equal(hits,0,'horizontal');f.reset();hand(.5,.5,700);hand(.5,.6,350);hand(.5,.5,350);assert.equal(hits,1,'one vertical return');hand(.5,.5,1000);assert.equal(hits,1,'held still');
+f.reset();hand(.5,.5,600,false);hand(.5,.65,350,false);hand(.5,.5,350,false);assert.equal(hits,1,'open palm');hand(.5,.5,600,true,.01);hand(.5,.65,350,true,.01);hand(.5,.5,350,true,.01);assert.equal(hits,1,'tiny unreliable hand');
+console.log('PASS calibrated mouth, speech rejection, held-open single cycle, face loss, mode reset, recalibration; normalized fist: vertical once, stationary/horizontal/open-palm/tiny-hand rejected');

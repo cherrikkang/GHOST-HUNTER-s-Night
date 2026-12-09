@@ -37,3 +37,41 @@
 @media(max-aspect-ratio:4/5) { .slush-retry { left:auto; right:5%; top:54%; padding:8px 16px; font-size:16px; } }
 @media(max-height:470px) and (min-aspect-ratio:4/5) { .slush-retry { padding:8px 14px; font-size:16px; } }
 @media(prefers-reduced-motion:reduce) { .slush-retry { transition:none; } }
+.slush-detail [hidden] { display:none!important; }
+.slush-controls { top:29%; }
+.slush-controls button { padding:7px 9px; border:1px solid #b3df93; border-radius:5px; color:#e6ffce; background:#253f37; font:14px/1.2 Arial,'Apple SD Gothic Neo',sans-serif; cursor:pointer; }
+.slush-controls button:hover:not(:disabled) { filter:brightness(1.15); }
+.slush-controls button[aria-pressed=true] { color:#172c22; background:#cbf4a2; }
+.slush-controls button:disabled { opacity:.45; cursor:default; }
+.slush-controls button:focus-visible { outline:2px solid white; outline-offset:3px; }
+.slush-modes { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+.slush-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.slush-controls .slush-privacy { font-size:12px; color:#c4d3cc; }
+.slush-camera-window { position:absolute; left:71.5%; top:47.5%; width:20.5%; aspect-ratio:1; border:2px solid #c7f5d8; border-radius:50%; overflow:hidden; isolation:isolate; background:#0c1b29e6; box-shadow:0 0 12px #b2f3cc55; pointer-events:none; }
+.slush-camera-video,.slush-rainbow { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
+.slush-rainbow { z-index:1; filter:drop-shadow(0 0 4px #ee72f588); }
+.slush-camera-placeholder { position:absolute; top:43%; left:5%; right:5%; text-align:center; font:14px/1.4 Arial,sans-serif; color:#e4f4df; margin:0; }
+.slush-camera-guide { position:absolute; bottom:8%; left:8%; right:8%; margin:0; text-align:center; font:12px/1.2 Arial,'Apple SD Gothic Neo',sans-serif; color:white; text-shadow:0 1px 3px #000; z-index:2; }
+.slush-camera-window.is-charged { animation:slush-charged 3s ease-in-out both; box-shadow:0 0 16px #f2a3f68c; }
+.slush-retry { left:69%; top:35%; }
+.slush-debug { margin-top:8px; font-size:12px; }
+.slush-debug output { display:block; font-variant-numeric:tabular-nums; }
+.slush-debug input { max-width:100%; }
+.slush-detail[data-drink-mode=mouth] .slush-pouch,.slush-detail[data-drink-mode=hand] .slush-pouch { cursor:default; }
+@keyframes slush-charged { 0%,100% { transform:translateY(0) scale(1); } 13% { transform:translateY(-7px) scale(1.025); } 25% { transform:translateY(3px) scale(.99); } 38% { transform:translateY(-3px) scale(1.01); } 55% { transform:translateY(0) scale(1); } }
+@media(max-aspect-ratio:4/5) {
+ .slush-pouch-position { left:37%; top:23%; height:34%; max-width:61%; }
+ .slush-camera-window { left:auto; right:4%; top:37%; width:30%; }
+ .slush-retry { left:auto; right:5%; top:29%; }
+ .slush-controls { left:5%; width:90%; bottom:20%; top:auto; box-sizing:border-box; }
+ .slush-help { font-size:12px; }
+ .slush-controls .slush-privacy { font-size:11px; }
+ .slush-prompt { bottom:11.5%; }
+}
+@media(max-height:470px) and (min-aspect-ratio:4/5) {
+ .slush-controls { top:15%; left:2%; width:28%; max-height:65dvh; overflow:auto; box-sizing:border-box; font-size:14px; }
+ .slush-controls button { padding:5px 6px; font-size:14px; }
+ .slush-controls p { margin-top:5px; }
+ .slush-retry { top:33%; }
+}
+@media(prefers-reduced-motion:reduce) { .slush-camera-window.is-charged { animation:none; } }

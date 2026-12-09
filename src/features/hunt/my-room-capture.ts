@@ -93,6 +93,8 @@ export function mountMyRoomCapture(scene:HTMLElement) {
       ghost.frozen=poseAt(ghost,now);ghost.lifecycle='capturing';ghost.captureWeapon='hammer';ghost.captureStart=now;ghost.contact=0;ghost.node.dataset.state='capturing';weaponView.begin(ghost.frozen,now);return
     }
     if(loadout.weapon==='yoyo'){
+      if(ghosts.some(g=>g.lifecycle==='capturing'&&g.captureWeapon==='yoyo'))return
+      ghost.captureWeapon='yoyo'
       ghost.frozen=poseAt(ghost,now);ghost.lifecycle='capturing';ghost.captureStart=now;ghost.contact=0;ghost.node.dataset.state='capturing'
       ghost.lasso=createYoyoLasso(layer,ghost.frozen,ghost.id);ghost.lasso.update(0);return
     }
@@ -154,10 +156,10 @@ export function mountMyRoomCapture(scene:HTMLElement) {
         continue
       }
       if(ghost.lifecycle==='capturing'){
-        const progress=Math.min(1,(now-ghost.captureStart!)/1000)
+        const progress=Math.min(1,(now-ghost.captureStart!)/1250)
         ghost.lasso?.update(progress)
-        const shrink=1-Math.max(0,(progress-.44)/.56)*.97
-        const sprite=ghost.node.querySelector('img')!;sprite.style.transform=`scale(${shrink})`;sprite.style.opacity=String(progress>.65?1-(progress-.65)/.35:1)
+        const shrink=1-Math.max(0,Math.min(1,(progress-.69)/.18))*.97
+        const sprite=ghost.node.querySelector('img')!;sprite.style.transform=`scale(${shrink})`;sprite.style.opacity=String(progress>.72?Math.max(0,1-(progress-.72)/.15):1)
         if(progress>=1)finishCapture(ghost,now)
         continue
       }
@@ -181,7 +183,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   function pause() {
     if(!active||pausedAt!==null)return
     weaponView.setVisible(false)
-    for(const g of ghosts)if(g.captureWeapon==='hammer'&&g.lifecycle==='capturing'){g.lifecycle='floating';g.node.dataset.state='floating';g.frozen=undefined;g.captureWeapon=undefined;g.captureStart=undefined;g.impacted=false;g.node.querySelector('img')!.removeAttribute('style')}
+    for(const g of ghosts)if((g.captureWeapon==='hammer'||g.captureWeapon==='yoyo')&&g.lifecycle==='capturing'){g.lasso?.dispose();g.lasso=undefined;g.lifecycle='floating';g.node.dataset.state='floating';g.frozen=undefined;g.captureWeapon=undefined;g.captureStart=undefined;g.impacted=false;g.node.querySelector('img')!.removeAttribute('style')}
     pausedAt=performance.now();active=false;cancelAnimationFrame(animationFrame);animationFrame=0
     layer.hidden=true;controls.hidden=true;stopTracking()
   }

@@ -10,17 +10,26 @@ export function mountWeaponView(scene:HTMLElement){
  const sway=root.querySelector<HTMLElement>('.weapon-sway')!,strike=root.querySelector<HTMLElement>('.weapon-strike')!,image=root.querySelector<HTMLImageElement>('img')!
  let swing:{start:number;direction:ReturnType<typeof hammerDirection>}|undefined,rx=0,ry=0
  let fitting=0
+ let blaster:{start:number;direction:ReturnType<typeof hammerDirection>;angle:number}|undefined
+ const plane=document.createElement('div');plane.className='weapon-muzzle-plane';plane.innerHTML='<i class="weapon-muzzle-point"></i><i class="weapon-breech-point"></i>';strike.append(plane)
+ const muzzlePoint=plane.firstElementChild as HTMLElement
  const effects=new Set<HTMLElement>()
- function reset(){swing=undefined;strike.style.transform='';root.dataset.striking='false';effects.forEach(e=>{e.getAnimations({subtree:true}).forEach(a=>a.cancel());e.remove()});effects.clear()}
+ function reset(){swing=undefined;blaster=undefined;strike.style.transform='';root.dataset.striking='false';effects.forEach(e=>{e.getAnimations({subtree:true}).forEach(a=>a.cancel());e.remove()});effects.clear()}
  function sync(){
   reset();const id=loadout.weapon,token=++fitting;root.hidden=!id;root.dataset.weapon=id??''
   if(!id){image.removeAttribute('src');return}
   image.style.visibility='hidden';image.src=`/weapons/${id}.png`
-  void fitWeapon(id).then(fit=>{if(token!==fitting)return;for(const [key,value] of Object.entries(fit))image.style.setProperty(key,value+'%');image.style.visibility='visible'}).catch(()=>{if(token===fitting){image.style.cssText='width:100%;height:100%;left:0;top:0';image.style.visibility='visible'}})
+  void fitWeapon(id).then(fit=>{if(token!==fitting)return;for(const [key,value] of Object.entries(fit)){image.style.setProperty(key,value+'%');plane.style.setProperty(key,value+'%')}image.style.visibility='visible'}).catch(()=>{if(token===fitting){image.style.cssText='width:100%;height:100%;left:0;top:0';image.style.visibility='visible';plane.style.cssText='width:100%;height:100%;left:0;top:0'}})
  }
  function step(now:number,aim:Point|undefined,dt:number){
   const blend=1-Math.exp(-dt*12);rx+=((aim?(aim.y/innerHeight-.5)*-8:0)-rx)*blend;ry+=((aim?(aim.x/innerWidth-.5)*10:0)-ry)*blend
   sway.style.transform=`rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${ry*.4}deg)`
+  if(blaster){
+   const t=now-blaster.start,d=blaster.direction,aim=Math.min(1,t/110),recoil=t<110?0:Math.max(0,1-(t-110)/240),settle=t>550?Math.max(0,1-(t-550)/450):1
+   strike.style.transform=`translate(${d.x*24*aim*settle+recoil*13}px,${d.y*20*aim*settle+recoil*14}px) rotate(${blaster.angle*aim*settle+recoil*4}deg) scale(${1-recoil*.035})`
+   if(t>=1000){blaster=undefined;strike.style.transform='';root.dataset.striking='false'}
+   return
+  }
   if(!swing)return
   const p=Math.min(1,(now-swing.start)/700),d=swing.direction
   const wind=p<.25?p/.25:Math.max(0,1-(p-.25)/.2),hit=p<.25?0:p<.46?(p-.25)/.21:Math.max(0,1-(p-.46)/.54)
@@ -53,5 +62,7 @@ export function mountWeaponView(scene:HTMLElement){
   const cleanup=burst.animate([{opacity:1},{opacity:1}],{duration:1020});void cleanup.finished.then(()=>{effects.delete(burst);burst.remove()}).catch(()=>{})
  }
  sync()
- return {sync,step,impact,reset,setVisible(visible:boolean){root.hidden=!visible||!loadout.weapon;if(!visible)reset()},busy:()=>!!swing,begin(target:Point,now:number){swing={start:now,direction:hammerDirection(target,innerWidth,innerHeight)};root.dataset.striking='true'},dispose(){fitting++;reset();root.remove()}}
+ return {sync,step,impact,reset,setVisible(visible:boolean){root.hidden=!visible||!loadout.weapon;if(!visible)reset()},busy:()=>!!swing||!!blaster,
+ muzzle(){if(root.hidden||image.style.visibility==='hidden'||!image.complete||loadout.weapon!=='blaster')return null;const r=muzzlePoint.getBoundingClientRect();return{x:r.x,y:r.y}},
+ beginBlaster(target:Point,now:number){const tip=muzzlePoint.getBoundingClientRect(),rear=plane.lastElementChild!.getBoundingClientRect(),heading=Math.atan2(tip.y-rear.y,tip.x-rear.x),desired=Math.atan2(target.y-tip.y,target.x-tip.x),delta=Math.atan2(Math.sin(desired-heading),Math.cos(desired-heading))*180/Math.PI;blaster={start:now,direction:hammerDirection(target,innerWidth,innerHeight),angle:Math.max(-14,Math.min(14,delta))};root.dataset.striking='true'},begin(target:Point,now:number){swing={start:now,direction:hammerDirection(target,innerWidth,innerHeight)};root.dataset.striking='true'},dispose(){fitting++;reset();root.remove()}}
 }

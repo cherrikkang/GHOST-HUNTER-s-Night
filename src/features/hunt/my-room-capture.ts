@@ -1,13 +1,14 @@
 import { mountWeaponView } from './weapon-view'
 import './my-room-capture.css'
 import { loadout } from '../../core/loadout'
+import { createSlimeShot } from './slime-shot'
 import { createYoyoLasso } from './yoyo-lasso'
 import { getCaptureProgress, hasRoomGhosts } from './progress'
 import CaptureWorker from './capture.worker?worker&inline'
 import { ghostBounds, mirroredPoint, opaqueAt, overlaps } from './capture-geometry'
 import type { Box, GhostPose, Point } from './capture-geometry'
 
-type Ghost = GhostPose & { node:HTMLDivElement; born:number; phase:number; contact:number; caught:number|null; id:string; lifecycle:'appearing'|'floating'|'capturing'|'captured'|'departing';captureStart?:number;frozen?:GhostPose;lasso?:ReturnType<typeof createYoyoLasso>; duration:number; expires:number;captureWeapon?:string;impacted?:boolean }
+type Ghost = GhostPose & { node:HTMLDivElement; born:number; phase:number; contact:number; caught:number|null; id:string; lifecycle:'appearing'|'floating'|'capturing'|'captured'|'departing';captureStart?:number;frozen?:GhostPose;lasso?:ReturnType<typeof createYoyoLasso>; shot?:ReturnType<typeof createSlimeShot>;duration:number; expires:number;captureWeapon?:string;impacted?:boolean }
 
 /** Owned by the room shell. Activation never requests camera permission. */
 export function mountMyRoomCapture(scene:HTMLElement) {
@@ -86,6 +87,11 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   }
   function catchGhost(ghost:Ghost,now:number) {
     if(ghost.caught!==null||ghost.lifecycle==='capturing'||roomProgress().count>=roomProgress().target)return
+    if(loadout.weapon==='blaster'){
+      if(weaponView.busy()||!weaponView.muzzle())return
+      ghost.frozen=poseAt(ghost,now);ghost.lifecycle='capturing';ghost.captureWeapon='blaster';ghost.captureStart=now;ghost.contact=0;ghost.node.dataset.state='capturing'
+      weaponView.beginBlaster(ghost.frozen,now);ghost.shot=createSlimeShot(scene,ghost.frozen,ghost.id,weaponView.muzzle);return
+    }
     if(loadout.weapon==='hammer'){
       if(weaponView.busy())return
       ghost.frozen=poseAt(ghost,now);ghost.lifecycle='capturing';ghost.captureWeapon='hammer';ghost.captureStart=now;ghost.contact=0;ghost.node.dataset.state='capturing';weaponView.begin(ghost.frozen,now);return
@@ -101,11 +107,12 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   function finishCapture(ghost:Ghost,now:number) {
     if(ghost.caught!==null||roomProgress().count>=roomProgress().target)return
     if(ghost.lifecycle==='capturing')ghost.node.hidden=true
+    ghost.shot?.dispose();ghost.shot=undefined
     ghost.lasso?.dispose();ghost.lasso=undefined
     ghost.caught=now;ghost.lifecycle='captured';ghost.node.dataset.state='captured';ghost.contact=0;ghost.node.classList.add('is-captured')
     roomProgress().count++
     scene.dispatchEvent(new CustomEvent('capture:success',{bubbles:true,detail:{count:roomProgress().count}}))
-    if(roomProgress().count===roomProgress().target){replacements=[];for(const other of ghosts)if(other.caught===null){other.lasso?.dispose();other.lasso=undefined;other.caught=now;other.lifecycle='departing';other.node.dataset.state='departing';other.node.classList.add('is-departing')}stopTracking()}
+    if(roomProgress().count===roomProgress().target){replacements=[];for(const other of ghosts)if(other.caught===null){other.shot?.dispose();other.shot=undefined;other.lasso?.dispose();other.lasso=undefined;other.caught=now;other.lifecycle='departing';other.node.dataset.state='departing';other.node.classList.add('is-departing')}stopTracking()}
     else replacements.push({id:ghost.id,at:now+2000+Math.random()*2000})
     say('유령을 잡았어요! 다른 유령에 검지를 가져가세요.')
   }
@@ -138,7 +145,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
       }
     }
     weaponView.step(now,aim,dt)
-    if(roomProgress().count>=roomProgress().target){replacements=[];for(const g of ghosts)if(g.caught===null){g.lasso?.dispose();g.lasso=undefined;g.caught=now;g.lifecycle='departing';g.node.classList.add('is-departing')}if(state!=='off')stopTracking()}
+    if(roomProgress().count>=roomProgress().target){replacements=[];for(const g of ghosts)if(g.caught===null){g.shot?.dispose();g.shot=undefined;g.lasso?.dispose();g.lasso=undefined;g.caught=now;g.lifecycle='departing';g.node.classList.add('is-departing')}if(state!=='off')stopTracking()}
     for(const ghost of ghosts){
       const pose=poseAt(ghost,now)
       ghost.node.style.transform=`translate(${pose.x-ghost.width/2}px,${pose.y-ghost.height/2}px) rotate(${ghost.rotation}rad) scaleX(${ghost.flip})`
@@ -146,6 +153,13 @@ export function mountMyRoomCapture(scene:HTMLElement) {
       ghost.node.style.opacity=String(progress)
       ghost.node.dataset.emerged=String(progress>=1)
       if(progress>=1&&ghost.lifecycle==='appearing'){ghost.lifecycle='floating';ghost.node.dataset.state='floating'}
+      if(ghost.lifecycle==='capturing'&&ghost.captureWeapon==='blaster'){
+        const result=ghost.shot!.update(now-ghost.captureStart!),p=result.impact,sprite=ghost.node.querySelector('img')!
+        const squash=Math.sin(Math.min(1,p/.3)*Math.PI)*.17,shrink=1-Math.max(0,(p-.35)/.65)*.97
+        sprite.style.transform=`scale(${shrink*(1+squash)},${shrink*(1-squash)})`;sprite.style.opacity=String(p<.5?1:Math.max(0,(1-p)/.5))
+        if(result.done)finishCapture(ghost,now)
+        continue
+      }
       if(ghost.lifecycle==='capturing'&&ghost.captureWeapon==='hammer'){
         const p=Math.min(1,(now-ghost.captureStart!)/700),sprite=ghost.node.querySelector('img')!
         if(p>=.46&&!ghost.impacted){ghost.impacted=true;weaponView.impact(ghost.frozen!,ghost.width)}
@@ -174,14 +188,15 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     animationFrame=requestAnimationFrame(tick)
   }
   function resetField() {
-    ghosts.forEach(ghost=>{ghost.lasso?.dispose();ghost.node.remove()});ghosts=[];replacements=[];loseHand()
+    weaponView.reset()
+    ghosts.forEach(ghost=>{ghost.shot?.dispose();ghost.lasso?.dispose();ghost.node.remove()});ghosts=[];replacements=[];loseHand()
     if(!active||!alpha||roomProgress().count>=roomProgress().target)return
     const now=performance.now();spawn(now);for(let i=1;i<3;i++)replacements.push({id:`initial-${i}`,at:now+i*(450+Math.random()*300)});if(!ghosts.length)replacements.push({id:'initial-0',at:now+500})
   }
   function pause(keepCamera=false) {
     if(!active||pausedAt!==null)return
     weaponView.setVisible(false)
-    for(const g of ghosts)if((g.captureWeapon==='hammer'||g.captureWeapon==='yoyo')&&g.lifecycle==='capturing'){g.lasso?.dispose();g.lasso=undefined;g.lifecycle='floating';g.node.dataset.state='floating';g.frozen=undefined;g.captureWeapon=undefined;g.captureStart=undefined;g.impacted=false;g.node.querySelector('img')!.removeAttribute('style')}
+    for(const g of ghosts)if((g.captureWeapon==='hammer'||g.captureWeapon==='yoyo'||g.captureWeapon==='blaster')&&g.lifecycle==='capturing'){g.shot?.dispose();g.shot=undefined;g.lasso?.dispose();g.lasso=undefined;g.lifecycle='floating';g.node.dataset.state='floating';g.frozen=undefined;g.captureWeapon=undefined;g.captureStart=undefined;g.impacted=false;g.node.querySelector('img')!.removeAttribute('style')}
     pausedAt=performance.now();active=false;cancelAnimationFrame(animationFrame);animationFrame=0
     layer.hidden=true;if(!keepCamera||state!=='running')stopTracking();else loseHand()
   }
@@ -197,7 +212,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     pausedAt=null;layer.hidden=false
 
     active=false;cancelAnimationFrame(animationFrame);animationFrame=0
-    stopTracking();ghosts.forEach(ghost=>{ghost.lasso?.dispose();ghost.node.remove()});ghosts=[];replacements=[];say('')
+    stopTracking();ghosts.forEach(ghost=>{ghost.shot?.dispose();ghost.lasso?.dispose();ghost.node.remove()});ghosts=[];replacements=[];say('')
   }
   function activate() {
     if(active||disposed)return

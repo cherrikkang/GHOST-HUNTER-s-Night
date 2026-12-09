@@ -1,0 +1,12 @@
+.my-room-ambient {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  transform-origin: 0 0;
+  pointer-events: none;
+  user-select: none;
+}
+.my-room-ambient[hidden] { display: none; }
+.bead-sway { position: absolute; left: 1712px; top: 264px; width: 256px; height: 620px; }
+.crt-surface { position: absolute; left: 2166px; top: 554px; width: 132px; height: 138px; }

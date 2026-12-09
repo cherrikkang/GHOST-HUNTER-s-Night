@@ -1,3 +1,4 @@
+import { mountMyRoomAmbient } from './my-room-ambient'
 import { mountRhythm } from './rhythm'
 import { mountLivingRoomDisco } from './living-room-disco'
 import { getCaptureProgress, hasRoomGhosts, captureDisco } from './progress'
@@ -32,6 +33,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     </main>`
   const scene = host.querySelector<HTMLElement>('.hunt')!
   const hud = host.querySelector<HTMLElement>('.hunt-hud')!
+  const ambient = mountMyRoomAmbient(scene)
   const capture = mountMyRoomCapture(scene)
   const disco = mountLivingRoomDisco(scene,()=>{void rhythm.open()})
   const rhythm = mountRhythm(scene,active=>{hud.inert=active;disco.game(active);if(active)capture.pause();else capture.resume()},()=>{if(captureDisco()){disco.refresh();scene.dispatchEvent(new CustomEvent('capture:success'))}})
@@ -82,6 +84,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     if (disposed || suspended || epoch !== navigationEpoch || next.id === location.id) return
     capture.deactivate()
     disco.deactivate()
+    ambient.deactivate()
     scene.dataset.transitioning = 'true'
     try {
       await preload(next)
@@ -139,12 +142,14 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       scene.setAttribute('aria-label', `유령 사냥 — ${next.name}`)
       if (ready && hasRoomGhosts(next.id)) capture.activate()
       if (ready && next.id === 'living-room') disco.activate()
+      if (ready && next.id === 'my-room') ambient.activate()
       host.dispatchEvent(new CustomEvent('hunt:locationchange', { detail: { locationId: next.id, name: next.name } }))
     } finally {
       if (!disposed && epoch === navigationEpoch) {
         scene.dataset.transitioning = 'false'
         if (ready && !suspended && hasRoomGhosts(location.id)) capture.activate()
         if (ready && !suspended && location.id === 'living-room') disco.activate()
+        if (ready && !suspended && location.id === 'my-room') ambient.activate()
       }
     }
   }
@@ -163,6 +168,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     ready = true
     if (hasRoomGhosts(location.id)) capture.activate()
     if (location.id === 'living-room') disco.activate()
+    if (location.id === 'my-room') ambient.activate()
     clearTimeout(revealTimer)
     hud.inert = false
     hud.removeAttribute('aria-hidden')
@@ -184,6 +190,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     }
     capture.deactivate()
     disco.deactivate()
+    ambient.deactivate()
     options.onAction?.(detail)
     host.dispatchEvent(new CustomEvent<HuntActionDetail>('hunt:action', { detail }))
     if (detail.action === 'previous' || detail.action === 'next') {
@@ -199,7 +206,8 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   return {
     suspend() {
       capture.deactivate()
-    disco.deactivate()
+      disco.deactivate()
+      ambient.deactivate()
       // Freeze the last displayed location when opening a detail screen, even
       // if rapid arrow inputs have left a transition or queued moves pending.
       suspended = true
@@ -218,7 +226,8 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       if (disposed) return
       suspended = false
       if (hasRoomGhosts(location.id)) capture.activate()
-    if (location.id === 'living-room') disco.activate()
+      if (location.id === 'living-room') disco.activate()
+      if (location.id === 'my-room') ambient.activate()
       hud.inert = false
       hud.removeAttribute('aria-hidden')
       buttons.forEach(button => { button.disabled = false })
@@ -250,6 +259,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       capture.dispose()
       rhythm.dispose()
       disco.dispose()
+      ambient.dispose()
       controller.abort()
       buttonSizes.disconnect()
       clearTimeout(revealTimer)

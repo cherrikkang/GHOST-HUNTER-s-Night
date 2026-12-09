@@ -4,4 +4,4 @@
 .first-person-weapon[data-weapon=shotgun]{width:clamp(220px,28vw,620px);bottom:-17%}
 @media(max-aspect-ratio:4/5){.first-person-weapon[data-weapon=shotgun]{width:52vw;bottom:-10%}}
 
-.first-person-weapon[data-weapon=shotgun] img{transform:rotate(24deg)}
+.first-person-weapon[data-weapon=shotgun] img{transform:rotate(33.5deg)}

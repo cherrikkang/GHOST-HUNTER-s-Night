@@ -46,9 +46,17 @@ const detector = mountDetector(document.querySelector<HTMLElement>('#detector-sc
 const createHunt = () => mountHunt(huntHost, {
   onAction: (detail) => {
     if (detail.action === 'home') { void returnToIntro(); return }
+    if (detail.action === 'weapon') {
+      if (showingDetail || openingWeapons) return
+      weaponOrigin = 'hunt'; openingWeapons = true; showingDetail = true; hunt.suspend(true)
+      void weaponScreen.open('hunt').then(() => { if (!disposed) huntHost.hidden = true }).catch(() => {
+        openingWeapons = false; showingDetail = false; hunt.resume('weapon')
+      })
+      return
+    }
     if ((detail.action !== 'id' && detail.action !== 'todo' && detail.action !== 'detector') || showingDetail) return
     showingDetail = true
-    hunt.suspend()
+    hunt.suspend(detail.action === 'id')
     if(detail.action==='id')idOrigin='hunt'
     const screen = detail.action === 'id' ? hunterId : detail.action === 'todo' ? todo : detector
     void screen.open().then(() => {
@@ -69,13 +77,21 @@ const hunterId=mountHunterId(document.querySelector<HTMLElement>('#hunter-id-scr
   onClosed:()=>{if(disposed)return;openingId=false;if(idOrigin==='hunt'){showingDetail=false;hunt.resume('id')}else menu.resume('hunter-id')},
 })
 let openingWeapons=false
-const weaponScreen=mountWeapons(document.querySelector<HTMLElement>('#weapons-screen')!,{onBeforeClose:()=>{menuHost.hidden=false},onClosed:()=>{if(disposed)return;openingWeapons=false;menu.resume('weapon')},onHunt:async()=>{openingHunt=true;await hunt.reveal();if(disposed)return;menuHost.hidden=true;openingWeapons=false}})
+let weaponOrigin:'menu'|'hunt'='menu'
+const weaponScreen=mountWeapons(document.querySelector<HTMLElement>('#weapons-screen')!, {
+  onBeforeClose:()=>{if(weaponOrigin==='hunt')huntHost.hidden=false;else menuHost.hidden=false},
+  onClosed:()=>{if(disposed)return;openingWeapons=false;if(weaponOrigin==='hunt'){showingDetail=false;hunt.resume('weapon')}else menu.resume('weapon')},
+  onHunt:async()=>{
+    if(weaponOrigin==='hunt'){huntHost.hidden=false;showingDetail=false;hunt.resume('weapon');openingWeapons=false;return}
+    openingHunt=true;await hunt.reveal();if(disposed)return;menuHost.hidden=true;openingWeapons=false
+  },
+})
 const menu = mountMenu(menuHost, {
   onSelect: async (action) => {
     if(openingWeapons)return
     if(action==='weapon'){
       if(openingId||openingHunt)return
-      openingWeapons=true;menu.suspend()
+      weaponOrigin='menu';openingWeapons=true;menu.suspend()
       try{await weaponScreen.open();if(!disposed)menuHost.hidden=true}catch{openingWeapons=false;if(!disposed)menu.resume('weapon')}
       return
     }

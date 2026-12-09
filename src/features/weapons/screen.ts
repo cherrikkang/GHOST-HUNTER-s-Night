@@ -48,7 +48,7 @@ export function mountWeapons(host:HTMLElement,options:{onBeforeClose:()=>void;on
  },{signal:events.signal})
  scene.addEventListener('keydown',event=>{if(event.key!=='Tab')return;const first=buttons[0]!,last=host.querySelector<HTMLButtonElement>('.weapons-hunt')!;if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}},{signal:events.signal})
  return {
-  async open(){if(disposed||state!=='closed')return;state='opening';scene.dataset.state=state;try{await Promise.all([...host.querySelectorAll('img')].map(i=>i.decode()));if(disposed)return;scene.style.opacity='0';host.hidden=false;await fade(0,1);if(disposed)return;state='open';scene.dataset.state=state;scene.inert=false;back.focus({preventScroll:true})}catch(error){host.hidden=true;state='closed';scene.dataset.state=state;throw error}},
+  async open(origin:'menu'|'hunt'='menu'){back.setAttribute('aria-label',origin==='hunt'?'Back — 사냥 구역으로 돌아가기':'Back — 메뉴로 돌아가기');host.querySelector<HTMLButtonElement>('.weapons-hunt')!.textContent=origin==='hunt'?'사냥으로 돌아가기':'사냥하러 가기';if(disposed||state!=='closed')return;state='opening';scene.dataset.state=state;try{await Promise.all([...host.querySelectorAll('img')].map(i=>i.decode()));if(disposed)return;scene.style.opacity='0';host.hidden=false;await fade(0,1);if(disposed)return;state='open';scene.dataset.state=state;scene.inert=false;back.focus({preventScroll:true})}catch(error){host.hidden=true;state='closed';scene.dataset.state=state;throw error}},
   dispose(){disposed=true;hide();animation?.cancel();events.abort();host.replaceChildren()},
  }
 }

@@ -1,0 +1,27 @@
+.hunt-dial {
+ --dial-height:clamp(300px,44dvh,460px);
+ position:absolute; left:-2px; top:50%; width:calc(var(--dial-height)*410/700); height:var(--dial-height);
+ transform:translateY(-50%); transition:transform .35s ease-in-out; pointer-events:none; z-index:6;
+}
+.dial-surface { position:absolute; inset:0; clip-path:ellipse(100% 50% at 0 50%); pointer-events:auto; }
+.dial-surface img { display:block; width:100%; height:100%; opacity:.65; pointer-events:none; }
+.dial-items { position:absolute; inset:0; pointer-events:none; transition:opacity .25s; }
+.dial-item { position:absolute; width:48%; height:30%; transform:translate(-50%,-50%) scale(.75); transform-origin:center; padding:0; border:0; background:transparent; opacity:.45; transition:opacity .4s,transform .4s,filter .2s; pointer-events:auto; cursor:pointer; }
+.dial-item img { width:100%; height:100%; object-fit:contain; display:block; pointer-events:none; user-select:none; }
+.dial-item[data-selected=true] { opacity:1; transform:translate(-50%,-50%) scale(1); }
+.dial-item:hover { filter:brightness(1.1); }
+.dial-item:active { filter:brightness(1.2); }
+.dial-toggle { position:absolute; right:4%; top:50%; transform:translateY(-50%); width:16%; border:0; padding:0; background:transparent; pointer-events:auto; cursor:pointer; }
+.dial-toggle img { width:100%; display:block; pointer-events:none; }
+.dial-toggle:hover { filter:brightness(1.12); }
+.dial-item:focus-visible,.dial-toggle:focus-visible { outline:2px solid #ecffd6; outline-offset:2px; border-radius:8px; }
+.hunt-dial[data-open=false] { transform:translate(calc(-100% + 72px),-50%); }
+.hunt-dial[data-open=false] .dial-items { opacity:0; pointer-events:none; }
+.hunt-dial[data-open=false] .dial-item { pointer-events:none; }
+.dial-camera-state { position:absolute; right:2%; top:13%; width:10px; height:10px; border:2px solid white; border-radius:50%; background:#92ff50; box-shadow:0 0 6px #8cff6f; }
+.dial-camera-state.is-loading { background:#ffd653; }
+.dial-message { position:absolute; left:91%; top:60%; width:clamp(180px,19vw,245px); margin:0; padding:9px 11px; border:1px solid #b9f4a9; border-radius:7px; background:#0a201ce8; color:#efffdf; font:14px/1.45 Arial,'Apple SD Gothic Neo',sans-serif; pointer-events:none; }
+.hunt-dial [hidden] { display:none!important; }
+@media(max-width:500px) { .hunt-dial { --dial-height:min(36dvh,310px); } .dial-message { left:83%; width:min(210px,58vw); font-size:14px; } }
+@media(max-height:460px) { .hunt-dial { --dial-height:64dvh; } .dial-message { top:56%; } }
+@media(prefers-reduced-motion:reduce) { .hunt-dial,.dial-items,.dial-item { transition:none; } }

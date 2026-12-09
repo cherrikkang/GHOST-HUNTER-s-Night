@@ -22,11 +22,28 @@ export function mountWeaponView(scene:HTMLElement){
  }
  function impact(target:Point,size:number){
   const ns='http://www.w3.org/2000/svg',burst=document.createElement('div');burst.className='hammer-impact';burst.style.left=target.x+'px';burst.style.top=target.y+'px';scene.append(burst);effects.add(burst)
-  for(let i=0;i<16;i++){
-   const star=document.createElementNS(ns,'svg');star.setAttribute('viewBox','0 0 40 40');const path=document.createElementNS(ns,'polygon');path.setAttribute('points',Array.from({length:10},(_,k)=>{const a=k*Math.PI/5-Math.PI/2,r=k%2?8:19;return `${20+Math.cos(a)*r},${20+Math.sin(a)*r}`}).join(' '));path.setAttribute('fill',['#ffec69','#ff78c0','#a9ff61','#7de4ff'][i%4]!);star.append(path);burst.append(star)
-   const angle=i*Math.PI*2/16,distance=size*(.4+Math.random()*.55);star.style.width=(12+Math.random()*15)+'px';star.animate([{transform:'translate(-50%,-50%) scale(.2)',opacity:1},{offset:.25,opacity:1},{transform:`translate(calc(-50% + ${Math.cos(angle)*distance}px),calc(-50% + ${Math.sin(angle)*distance+20}px)) rotate(${i*38}deg) scale(.6)`,opacity:0}],{duration:450,fill:'forwards'})
+  const points=Array.from({length:10},(_,k)=>{const a=k*Math.PI/5-Math.PI/2,r=k%2?8:18;return `${20+Math.cos(a)*r},${20+Math.sin(a)*r}`}).join(' ')
+  const palette=['#ff168f','#f4ff24','#57d8ff']
+  for(let i=0;i<14;i++){
+   const large=i<4,wave=i%3,color=palette[i%3]!,id=`hammer-${crypto.randomUUID()}`
+   const star=document.createElementNS(ns,'svg');star.setAttribute('viewBox','0 0 40 40');star.dataset.size=large?'large':'small';star.dataset.wave=String(wave);star.setAttribute('aria-hidden','true')
+   const defs=document.createElementNS(ns,'defs'),gradient=document.createElementNS(ns,'radialGradient');gradient.id=id;gradient.setAttribute('cx','44%');gradient.setAttribute('cy','38%');gradient.setAttribute('r','65%')
+   for(const [offset,shade] of [['0%','#fff'],['24%','#fff8e7'],['65%',color],['100%',color]]){const stop=document.createElementNS(ns,'stop');stop.setAttribute('offset',offset!);stop.setAttribute('stop-color',shade!);gradient.append(stop)}
+   defs.append(gradient);star.append(defs)
+   const outline=document.createElementNS(ns,'polygon');outline.setAttribute('points',points);outline.setAttribute('fill',`url(#${id})`);outline.setAttribute('stroke','#32133e');outline.setAttribute('stroke-width','2.8');outline.setAttribute('stroke-linejoin','miter');outline.setAttribute('paint-order','stroke fill');star.append(outline)
+   const rim=document.createElementNS(ns,'polygon');rim.setAttribute('points',points);rim.setAttribute('fill','none');rim.setAttribute('stroke',color);rim.setAttribute('stroke-width','.9');star.append(rim);burst.append(star)
+   const angle=i*Math.PI*2/14+wave*.23,distance=size*(large?.75+Math.random()*.25:.45+Math.random()*.65),width=large?size*(.22+Math.random()*.08):Math.max(8,size*(.08+Math.random()*.06))
+   star.style.width=width+'px';star.style.opacity='0'
+   const x=Math.cos(angle)*distance,y=Math.sin(angle)*distance,rotation=(i%2?1:-1)*(45+Math.random()*65)
+   const pose=(f:number,drop:number,scale:number,turn:number)=>`translate(calc(-50% + ${x*f}px),calc(-50% + ${y*f+drop}px)) rotate(${rotation*turn}deg) scale(${scale})`
+   star.animate([
+    {offset:0,transform:pose(0,0,.75,0),opacity:1,easing:'cubic-bezier(.12,.75,.25,1)'},
+    {offset:.28,transform:pose(.75,0,1,.35),opacity:1,easing:'ease-out'},
+    {offset:.65,transform:pose(.94,10,.96,.72),opacity:1,easing:'ease-in'},
+    {offset:1,transform:pose(1,35,.83,1),opacity:0},
+   ],{delay:wave*100,duration:800,fill:'forwards'})
   }
-  const cleanup=burst.animate([{opacity:1},{opacity:1}],{duration:460});void cleanup.finished.then(()=>{effects.delete(burst);burst.remove()}).catch(()=>{})
+  const cleanup=burst.animate([{opacity:1},{opacity:1}],{duration:1020});void cleanup.finished.then(()=>{effects.delete(burst);burst.remove()}).catch(()=>{})
  }
  sync()
  return {sync,step,impact,reset,setVisible(visible:boolean){root.hidden=!visible||!loadout.weapon;if(!visible)reset()},busy:()=>!!swing,begin(target:Point,now:number){swing={start:now,direction:hammerDirection(target,innerWidth,innerHeight)};root.dataset.striking='true'},dispose(){reset();root.remove()}}

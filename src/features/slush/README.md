@@ -1,35 +1,45 @@
-# Slush interaction
+# Slush mouth interaction
 
-Default mode is mouth. Camera permission is requested only by the camera-start
-button. One browser-local video stream feeds one worker; only the selected
-Face/Hand task is run. Person segmentation runs at low frequency only during the
-three-second completion effect. There is no recorder or frame-upload endpoint.
+Only mouth drinking is enabled. Camera permission is requested directly by the
+camera-start button. One browser-local video stream feeds one worker. Neither
+hand recognition nor mouse dragging can subtract a sip.
 
-- Five sips, 20% each. Retry resets the amount and cycle latches, not the camera.
-- Mouth calibration: 1.8 seconds closed, 1.8 seconds comfortably open (with an
-  initial 450 ms settling period for each pose). Insufficient separation retries
-  the open sample; use “다시 보정” to restart both measurements.
-- Mouth thresholds: 76% of the calibrated range for opening, 24% for closing.
-  Require 350 ms closed, 350 ms open, 240 ms reclosed; 950 ms cooldown. EMA
-  smoothing and face-loss resets prevent a held mouth or interrupted cycle from
-  becoming repeated sips. Deliberately hold an open mouth briefly before closing.
-- Fist: curled finger angles and wrist-relative distances; 250 ms stable fist,
-  0.75 palm-length vertical excursion, full return. Open palms, loss, horizontal
-  motion, and very small hands reset/reject the gesture.
-- `?slushDebug=1` exposes the hidden diagnostic readings and opening-threshold
-  multiplier (0.85–1.2). No diagnostic values appear in the normal UI.
-- Session key `ghost-hunters-night:slush:v2`: sip count 0–5. Older v1 count 0–10
-  migrates proportionally on initial load. Back updates the existing todo check.
-- Existing pouch source layers and mouse-drag test are preserved.
-- Normal video and mask use the same centered square crop. Both preview layers
-  are mirrored once. The mask's interior is opaque rainbow, not a video tint.
-- Back, camera-off, page hide, and disposal terminate the worker and every track.
+- Five sips, 20% each. Retry resets amount and gesture latches, not the camera.
+- Calibration is unchanged: 1.8 seconds closed, 1.8 seconds comfortably open,
+  with an initial 450 ms settling period for each. Insufficient separation
+  repeats the open measurement; “다시 보정” restarts both measurements.
+- Hysteresis thresholds: 76% of calibrated range opens, 24% closes.
+- Timing: 80 ms initially closed, 80 ms open, 60 ms reclosed. A successful close
+  immediately emits one sip and returns to armed. There is no inter-sip cooldown:
+  another qualifying opening is required before another close can count.
+- EMA response rate is 50/s (20 ms time constant), previously 18/s (56 ms).
+  Face loss, invalid values, or a sample gap over 350 ms disarm the cycle.
+- Capture target is 30fps at 320×320, previously limited to at least 85 ms between
+  frames plus a processing-duration multiplier. There is at most one in-flight
+  frame; busy frames are dropped and the newest video frame is captured next.
+  Results older than 250 ms are rejected with guidance; no backlog is replayed.
+- Face processing runs off the main thread. Image Segmenter is created and run
+  only during the final rainbow effect, at at most 7fps. No normal mouth frame
+  runs person segmentation. Mask temporal smoothing remains independent.
+- `?slushDebug=1` exposes processing time, frame age, mouth ratio, thresholds and
+  sensitivity (0.85–1.2). Normal UI contains only brief recognition guidance.
+- Session key `ghost-hunters-night:slush:v2`: count 0–5. Existing v1 data migrates
+  proportionally. Back updates the todo check; pouch image layers are preserved.
+- Normal video and mask share a centered square crop and are mirrored once.
+  The opaque rainbow fills only the person's silhouette, then clears after 3s.
+- Back, camera-off, page hide and disposal terminate the worker and all tracks.
 
-Validation: `npm run test:slush` checks calibration, deliberate cycles, short
-speech-like changes, held opening, loss/reacquisition, mode resets, and normalized
-fist motion. Browser QA used mock landmarks/streams for state transitions and a
-known portrait with the real bundled Face/Hand/Image Segmenter models for model
-loading, face landmarks and foreground-only masks. Actual human webcam behavior,
-lighting extremes and ordinary conversation have not been tested live.
+Validation: `npm run test:slush` checks calibration, five quick cycles, hysteresis,
+opening jitter, held states, loss/reacquisition, stale gaps and Retry. At 33 ms
+sample intervals the same synthetic closing trace improved from 363 to 99 ms
+before any camera/inference overhead. At 16/50/85 ms intervals the new trace
+measured 96/150/170 ms. These are deterministic input tests, not live webcam
+measurements. Short small speech-like changes are rejected; real speech that
+resembles a full open/close gesture can still count with these faster settings.
+
+Browser QA uses synthetic streams/landmarks to check UI timing, single-flight
+inference under artificial delay, five sips, no duplicates, Retry and cleanup.
+The real Face and Image Segmenter models were previously checked with a known
+portrait. Actual webcam latency and live speech/lighting behavior remain untested.
 
 Bundled model attribution: `public/slush/vision/NOTICE.txt`.

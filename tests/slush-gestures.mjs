@@ -1,18 +1,33 @@
-import fs from'node:fs/promises';import{stripTypeScriptTypes}from'node:module';import assert from'node:assert/strict';
-const root=new URL('..',import.meta.url).pathname.replace(/\/$/,'');
-const strip=s=>stripTypeScriptTypes(s.replace(/^import .*$/gm,'').replace(/export /g,''),{mode:'strip'});
-const source=strip(await fs.readFile(root+'/src/features/slush/drag.ts','utf8'))+strip(await fs.readFile(root+'/src/features/slush/gestures.ts','utf8'));
-const {MouthCycle,FistCycle}=new Function(source+';return{MouthCycle,FistCycle}')();
-const m=new MouthCycle();let now=100,count=0;
-const feed=(ratio,ms)=>{for(let i=0;i<ms;i+=50){now+=50;if(m.update(ratio,now))count++}};
-feed(.02,2000);assert.equal(m.phase,'open');feed(.38,2000);assert.equal(m.phase,'ready');
-feed(.02,700);for(let i=0;i<8;i++){feed(.12,150);feed(.02,250)}assert.equal(count,0,'ordinary small speech');
-for(let i=0;i<4;i++){feed(.39,180);feed(.02,500)}assert.equal(count,0,'brief large speech');
-feed(.02,700);feed(.39,4000);assert.equal(count,0,'held mouth never repeats');feed(.02,550);assert.equal(count,1);feed(.02,2000);assert.equal(count,1);
-feed(.39,800);m.lost();feed(.39,700);feed(.02,600);assert.equal(count,1,'loss disarms cycle');feed(.39,800);feed(.02,600);assert.equal(count,2);
-m.resetCycle();feed(.02,1400);feed(.39,800);m.resetCycle();feed(.02,600);assert.equal(count,2,'mode switching disarms');
-m.recalibrate();assert.equal(m.phase,'closed');
-const f=new FistCycle();let t=0,hits=0;const hand=(x,y,ms,fist=true,scale=.1)=>{for(let i=0;i<ms;i+=50){t+=50;if(f.update({x,y,scale,fist},t))hits++}};
-hand(.5,.5,900);assert.equal(hits,0);hand(.65,.5,350);hand(.5,.5,350);assert.equal(hits,0,'horizontal');f.reset();hand(.5,.5,700);hand(.5,.6,350);hand(.5,.5,350);assert.equal(hits,1,'one vertical return');hand(.5,.5,1000);assert.equal(hits,1,'held still');
-f.reset();hand(.5,.5,600,false);hand(.5,.65,350,false);hand(.5,.5,350,false);assert.equal(hits,1,'open palm');hand(.5,.5,600,true,.01);hand(.5,.65,350,true,.01);hand(.5,.5,350,true,.01);assert.equal(hits,1,'tiny unreliable hand');
-console.log('PASS calibrated mouth, speech rejection, held-open single cycle, face loss, mode reset, recalibration; normalized fist: vertical once, stationary/horizontal/open-palm/tiny-hand rejected');
+import fs from 'node:fs/promises';
+import { stripTypeScriptTypes } from 'node:module';
+import assert from 'node:assert/strict';
+const source = stripTypeScriptTypes((await fs.readFile(new URL('../src/features/slush/gestures.ts', import.meta.url),'utf8')).replace(/export /g,''),{mode:'strip'});
+const MouthCycle=new Function(source+';return MouthCycle')();
+function harness(step=33){
+ const mouth=new MouthCycle();let now=100,hits=0;
+ const feed=(raw,ms)=>{const end=now+ms;while(now<end){now+=step;if(mouth.update(raw,now))hits++}};
+ const calibrate=()=>{feed(.02,2000);assert.equal(mouth.phase,'open');feed(.38,2000);assert.equal(mouth.phase,'ready');feed(.02,200)};
+ return{mouth,feed,calibrate,get hits(){return hits},get now(){return now}};
+}
+const latencies=[];
+for(const step of [16,33,50,85]){
+ const h=harness(step);h.calibrate();
+ h.feed(.39,1200);assert.equal(h.hits,0,'held open does not drink');
+ const start=h.now;while(!h.hits&&h.now-start<500)h.feed(.02,step);
+ const latency=h.now-start;latencies.push({frameMs:step,closeToSipMs:latency});
+ assert.ok(latency<=60+step*2+30,`closure latency ${latency} at ${step}ms frames`);
+ h.feed(.02,1500);assert.equal(h.hits,1,'held closed cannot duplicate');
+ for(let i=0;i<4;i++){h.feed(.39,260);h.feed(.02,230)}
+ assert.equal(h.hits,5,'five fast cycles; no 950ms cooldown');
+}
+const h=harness(20);h.calibrate();
+for(let i=0;i<8;i++){h.feed(.12,140);h.feed(.02,180)}assert.equal(h.hits,0,'small speech-like values');
+for(let i=0;i<4;i++){h.feed(.39,20);h.feed(.02,200)}assert.equal(h.hits,0,'one-frame opening jitter');
+h.feed(.39,300);h.mouth.lost();h.feed(.39,500);h.feed(.02,200);assert.equal(h.hits,0,'face loss disarms open cycle');
+h.feed(.39,220);h.feed(.02,180);assert.equal(h.hits,1);
+h.feed(.39,250);h.feed(.18,200);assert.equal(h.hits,1,'hysteresis band is not closed');h.feed(.02,180);assert.equal(h.hits,2);
+h.feed(.39,300);h.mouth.update(.39,h.now+500);h.feed(.02,200);assert.equal(h.hits,2,'stale input gap disarms');
+h.mouth.resetCycle();h.feed(.39,300);h.feed(.02,200);assert.equal(h.hits,2,'Retry needs closed state first');
+h.mouth.recalibrate();assert.equal(h.mouth.phase,'closed');
+console.log('PASS mouth-only: calibration, fast five cycles, held opening/closing, jitter, hysteresis, face loss, stale gap, Retry');
+console.table(latencies);

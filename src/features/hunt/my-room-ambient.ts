@@ -1,17 +1,10 @@
 import './my-room-ambient.css'
 
-// Coordinates are in the original 2880 × 1800 background, not the HUD's
-// contain-scaled composition. Inverse sampling replaces baked-in bead pixels;
-// translated transparent copies would leave a second stationary bead string.
-const patch = { x: 1712, y: 264, width: 256, height: 620 }
-const strings = [
-  [864, 862, 204, 419], [875, 873, 178, 421],
-  [886, 884, 161, 422], [896, 894, 150, 424],
-  [907, 905, 142, 425], [917, 915, 137, 427],
-  [928, 926, 136, 429], [939, 936, 138, 432],
-  [950, 947, 144, 435], [960, 958, 154, 437],
-  [971, 968, 168, 390], [981, 978, 191, 385],
-] as const
+// All decoration coordinates share the cover-scaled room background.
+// Separate transparent strings replace the old baked-background displacement.
+const curtain = { width: 300, height: 660, scale: .44, sourceLeft: 270 }
+const centers = [295, 337, 379, 419, 462, 504, 545, 587, 630, 673, 714, 757]
+const tops = [238, 168, 115, 78, 49, 34, 22, 34, 48, 77, 107, 161]
 
 export function mountMyRoomAmbient(scene: HTMLElement) {
   const events = new AbortController()
@@ -20,48 +13,21 @@ export function mountMyRoomAmbient(scene: HTMLElement) {
   root.className = 'my-room-ambient'
   root.hidden = true
   root.setAttribute('aria-hidden', 'true')
-  root.innerHTML = '<canvas class="bead-sway" width="256" height="620"></canvas><canvas class="crt-surface" width="132" height="138"></canvas>'
+  root.innerHTML = '<canvas class="bead-sway" width="300" height="660"></canvas><canvas class="crt-surface" width="132" height="138"></canvas>'
   scene.insertBefore(root, scene.querySelector('.room-capture-layer') ?? scene.querySelector('.hunt-hud'))
   const beads = root.querySelector<HTMLCanvasElement>('.bead-sway')!
   const crt = root.querySelector<HTMLCanvasElement>('.crt-surface')!
   const beadContext = beads.getContext('2d')!
   const screen = crt.getContext('2d')!
-  const image = new Image()
-  image.src = '/hunt/my-room.png'
-  let source: ImageData | undefined
-  const output = beadContext.createImageData(patch.width, patch.height)
-  // Cache the fixed support, depth, edge feather and phase of every pixel.
-  const map: { index: number; x: number; y: number; amplitude: number; period: number; phase: number }[] = []
-  for (let y = 0; y < patch.height; y++) {
-    const worldY = (patch.y + y) / 2
-    for (let x = 0; x < patch.width; x++) {
-      const worldX = (patch.x + x) / 2
-      for (let i = 0; i < strings.length; i++) {
-        const [topX, bottomX, top, bottom] = strings[i]!
-        const depth = (worldY - top) / (bottom - top)
-        if (depth <= 0 || depth >= 1) continue
-        const center = topX + (bottomX - topX) * depth
-        const distance = Math.abs(worldX - center)
-        if (distance >= 4.9) continue
-        const edge = Math.min(1, (4.9 - distance) / 1.7)
-        const bottomEdge = Math.min(1, (1 - depth) * 35)
-        map.push({ index: (y * patch.width + x) * 4, x, y,
-          amplitude: 2.4 * depth ** 1.6 * edge * bottomEdge,
-          period: 3.15 + (i * .371) % 1.8, phase: i * 1.73 })
-        break
-      }
-    }
-  }
-  const ready = image.decode().then(() => {
-    if (disposed) return
-    const scratch = document.createElement('canvas')
-    scratch.width = patch.width; scratch.height = patch.height
-    const context = scratch.getContext('2d')!
-    context.drawImage(image, patch.x, patch.y, patch.width, patch.height, 0, 0, patch.width, patch.height)
-    source = context.getImageData(0, 0, patch.width, patch.height)
+  const image = new Image(), ghost = new Image()
+  image.src = '/hunt/bead-curtain.png'
+  ghost.src = '/hunt/my-room-ghost.png'
+  let assetsReady = false
+  const ready = Promise.all([image.decode(), ghost.decode()]).then(() => {
+    if (!disposed) assetsReady = true
   }).catch(() => { root.dataset.assetError = 'true' })
   let wanted = false, disposed = false, frame = 0, last = 0
-  let nextGlitch = 0, glitchUntil = 0
+  let nextGlitch = 0, glitchUntil = 0, glitchStart = 0
   function resize() {
     const { width, height } = scene.getBoundingClientRect()
     const scale = Math.max(width / 2880, height / 1800)
@@ -69,19 +35,33 @@ export function mountMyRoomAmbient(scene: HTMLElement) {
     root.style.transform = `translate(${(width - 2880 * scale) / 2}px, ${(height - 1800 * scale) / 2}px) scale(${scale})`
   }
   function paintBeads(seconds: number) {
-    if (!source) return
-    const original = source.data, target = output.data
-    for (const pixel of map) {
-      const sampleX = Math.max(0, Math.min(patch.width - 1.001,
-        pixel.x - Math.sin(seconds * Math.PI * 2 / pixel.period + pixel.phase) * pixel.amplitude))
-      const left = Math.floor(sampleX), fraction = sampleX - left
-      const index = (pixel.y * patch.width + left) * 4
-      for (let channel = 0; channel < 3; channel++) {
-        target[pixel.index + channel] = original[index + channel]! * (1 - fraction) + original[index + 4 + channel]! * fraction
+    if (!assetsReady) return
+    beadContext.clearRect(0, 0, beads.width, beads.height)
+    beadContext.save()
+    // The desk/seat remains in front of the final two hanging strings.
+    beadContext.beginPath()
+    beadContext.moveTo(0, 0); beadContext.lineTo(300, 0)
+    beadContext.lineTo(300, 520); beadContext.lineTo(246, 520)
+    beadContext.lineTo(246, 660); beadContext.lineTo(0, 660)
+    beadContext.closePath(); beadContext.clip()
+    for (let i = 0; i < centers.length; i++) {
+      const center = centers[i]!, top = tops[i]!
+      const left = i === 0 ? 270 : (centers[i - 1]! + center) / 2
+      const right = i === centers.length - 1 ? 790 : (center + centers[i + 1]!) / 2
+      const period = 3.15 + (i * .371) % 1.8
+      const wave = motion.matches ? 0 : Math.sin(seconds * Math.PI * 2 / period + i * 1.73)
+      // Fine horizontal slices bend each string, with its top pinned exactly.
+      // No wall pixels are sampled; the clean background stays untouched.
+      for (let y = 0; y < image.height; y += 3) {
+        const h = Math.min(3, image.height - y)
+        const depth = Math.max(0, (y - top) / (image.height - top))
+        const sway = wave * 6 * depth ** 1.6
+        const dx = 35.6 + (left - curtain.sourceLeft) * curtain.scale + sway
+        beadContext.drawImage(image, left, y, right - left, h,
+          dx, y * curtain.scale, (right - left) * curtain.scale, h * curtain.scale + .05)
       }
-      target[pixel.index + 3] = 255
     }
-    beadContext.putImageData(output, 0, 0)
+    beadContext.restore()
   }
   function paintScreen(now: number) {
     screen.clearRect(0, 0, crt.width, crt.height)
@@ -99,20 +79,37 @@ export function mountMyRoomAmbient(scene: HTMLElement) {
     screen.fillStyle = 'rgba(132,160,132,.045)'
     for (let y = 1; y < 138; y += 4) screen.fillRect(0, y, 132, 1)
     if (!motion.matches && now >= nextGlitch) {
-      glitchUntil = now + 150 + Math.random() * 150
+      glitchStart = now
+      glitchUntil = now + 420 + Math.random() * 200
       nextGlitch = glitchUntil + 3000 + Math.random() * 4000
     }
     const glitch = !motion.matches && now < glitchUntil
     root.dataset.glitch = String(glitch)
+    const apparition = glitch && now - glitchStart > 60 && now < glitchUntil - 55
+    root.dataset.apparition = String(apparition)
+    if (apparition && assetsReady) {
+      screen.save()
+      screen.globalAlpha = .65 + Math.sin(now * .075) * .13
+      screen.filter = 'grayscale(1) sepia(.7) hue-rotate(42deg) saturate(2)'
+      // One existing character, split into offset scan bands for analog slip.
+      const width = 88, height = width * ghost.height / ghost.width
+      for (let y = 0; y < ghost.height; y += 24) {
+        const h = Math.min(24, ghost.height - y)
+        const slip = Math.sin(y * .09 + now * .09) * 3
+        screen.drawImage(ghost, 0, y, ghost.width, h,
+          23 + slip, 39 + y / ghost.height * height, width, h / ghost.height * height + .2)
+      }
+      screen.restore()
+    }
     if (glitch) {
-      for (let i = 0; i < 18; i++) {
+      for (let i = 0; i < 28; i++) {
         const y = Math.random() * 138
-        screen.fillStyle = `rgba(147,167,140,${.035 + Math.random() * .11})`
+        screen.fillStyle = `rgba(147,167,140,${.10 + Math.random() * .24})`
         screen.fillRect(Math.random() * 20, y, 105 + Math.random() * 27, .4 + Math.random() * 2)
       }
       // A moving, discontinuous horizontal sync band inside the display only.
       const band = (now * .21) % 138
-      screen.fillStyle = 'rgba(143,170,135,.11)'
+      screen.fillStyle = 'rgba(167,211,145,.3)'
       screen.fillRect(9 + Math.sin(now) * 3, band, 114, 4)
       screen.fillStyle = 'rgba(0,0,0,.22)'
       screen.fillRect(0, band + 4, 132, 3)
@@ -123,7 +120,7 @@ export function mountMyRoomAmbient(scene: HTMLElement) {
     frame = 0
     if (!wanted || disposed || document.hidden) return
     root.dataset.running = String(!motion.matches)
-    if (motion.matches) beadContext.clearRect(0, 0, beads.width, beads.height)
+    if (motion.matches) paintBeads(0)
     if (now - last >= 1000 / 30 || motion.matches) {
       last = now
       if (!motion.matches) paintBeads(now / 1000)
@@ -148,9 +145,9 @@ export function mountMyRoomAmbient(scene: HTMLElement) {
     activate() {
       if (disposed || wanted || scene.dataset.locationId !== 'my-room') return
       wanted = true; resize()
-      void ready.then(() => { if (wanted && !disposed) { root.hidden = false; start() } })
+      void ready.then(() => { if (wanted && !disposed) { root.hidden = false; paintBeads(performance.now() / 1000); start() } })
     },
-    deactivate() { wanted = false; stop(); root.hidden = true; glitchUntil = 0; root.dataset.glitch = 'false' },
+    deactivate() { wanted = false; stop(); root.hidden = true; glitchUntil = 0; root.dataset.glitch = 'false'; root.dataset.apparition = 'false'; screen.clearRect(0, 0, crt.width, crt.height) },
     dispose() { disposed = true; wanted = false; stop(); events.abort(); root.remove() },
   }
 }

@@ -8,5 +8,5 @@
   user-select: none;
 }
 .my-room-ambient[hidden] { display: none; }
-.bead-sway { position: absolute; left: 1712px; top: 264px; width: 256px; height: 620px; }
+.bead-sway { position: absolute; left: 1700px; top: 250px; width: 300px; height: 660px; }
 .crt-surface { position: absolute; left: 2166px; top: 554px; width: 132px; height: 138px; }

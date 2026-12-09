@@ -1,3 +1,4 @@
+import { fitWeapon } from './weapon-fit'
 import { loadout } from '../../core/loadout'
 import type { Point } from './capture-geometry'
 import './weapon-view.css'
@@ -8,9 +9,15 @@ export function mountWeaponView(scene:HTMLElement){
  const root=document.createElement('div');root.className='first-person-weapon';root.setAttribute('aria-hidden','true');root.innerHTML='<div class="weapon-sway"><div class="weapon-strike"><img draggable="false" alt=""/></div></div>';scene.append(root)
  const sway=root.querySelector<HTMLElement>('.weapon-sway')!,strike=root.querySelector<HTMLElement>('.weapon-strike')!,image=root.querySelector<HTMLImageElement>('img')!
  let swing:{start:number;direction:ReturnType<typeof hammerDirection>}|undefined,rx=0,ry=0
+ let fitting=0
  const effects=new Set<HTMLElement>()
  function reset(){swing=undefined;strike.style.transform='';root.dataset.striking='false';effects.forEach(e=>{e.getAnimations({subtree:true}).forEach(a=>a.cancel());e.remove()});effects.clear()}
- function sync(){reset();root.hidden=!loadout.weapon;root.dataset.weapon=loadout.weapon??'';if(loadout.weapon)image.src=`/weapons/${loadout.weapon}.png`}
+ function sync(){
+  reset();const id=loadout.weapon,token=++fitting;root.hidden=!id;root.dataset.weapon=id??''
+  if(!id){image.removeAttribute('src');return}
+  image.style.visibility='hidden';image.src=`/weapons/${id}.png`
+  void fitWeapon(id).then(fit=>{if(token!==fitting)return;for(const [key,value] of Object.entries(fit))image.style.setProperty(key,value+'%');image.style.visibility='visible'}).catch(()=>{if(token===fitting){image.style.cssText='width:100%;height:100%;left:0;top:0';image.style.visibility='visible'}})
+ }
  function step(now:number,aim:Point|undefined,dt:number){
   const blend=1-Math.exp(-dt*12);rx+=((aim?(aim.y/innerHeight-.5)*-8:0)-rx)*blend;ry+=((aim?(aim.x/innerWidth-.5)*10:0)-ry)*blend
   sway.style.transform=`rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${ry*.4}deg)`
@@ -46,5 +53,5 @@ export function mountWeaponView(scene:HTMLElement){
   const cleanup=burst.animate([{opacity:1},{opacity:1}],{duration:1020});void cleanup.finished.then(()=>{effects.delete(burst);burst.remove()}).catch(()=>{})
  }
  sync()
- return {sync,step,impact,reset,setVisible(visible:boolean){root.hidden=!visible||!loadout.weapon;if(!visible)reset()},busy:()=>!!swing,begin(target:Point,now:number){swing={start:now,direction:hammerDirection(target,innerWidth,innerHeight)};root.dataset.striking='true'},dispose(){reset();root.remove()}}
+ return {sync,step,impact,reset,setVisible(visible:boolean){root.hidden=!visible||!loadout.weapon;if(!visible)reset()},busy:()=>!!swing,begin(target:Point,now:number){swing={start:now,direction:hammerDirection(target,innerWidth,innerHeight)};root.dataset.striking='true'},dispose(){fitting++;reset();root.remove()}}
 }

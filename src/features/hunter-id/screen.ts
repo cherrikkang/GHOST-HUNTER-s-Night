@@ -1,12 +1,12 @@
 import './style.css'
 
 type Options = { onBeforeClose: () => void; onClosed: () => void }
-type Draft = { name: string; birth: string; codename: string; fear: string; photo: string; issued: boolean; inserted: boolean }
+type Draft = { name: string; birth: string; codename: string; fear: string; photo: string; issued: boolean }
 /** Keep this page's draft in memory: menu visits preserve it; reload starts fresh. */
 export function mountHunterId(host: HTMLElement, options: Options) {
   const abort = new AbortController()
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
-  const draft: Draft = { name: '', birth: '', codename: '', fear: '', photo: '', issued: false, inserted: false }
+  const draft: Draft = { name: '', birth: '', codename: '', fear: '', photo: '', issued: false }
   // Remove only the previous version's persisted ID data; other game state stays intact.
   try { sessionStorage.removeItem('ghost-hunters-night:hunter-id:v1') } catch { /* Storage may be blocked. */ }
   host.innerHTML = `
@@ -25,7 +25,10 @@ export function mountHunterId(host: HTMLElement, options: Options) {
             </div>
             <img class="hunter-id-case" src="/hunter-id/case.png" width="1434" height="1097" alt="GhostHunter 카드 케이스" draggable="false" />
           </div>
-          <div class="hunter-id-reverse" aria-hidden="true"></div>
+          <div class="hunter-id-reverse" aria-hidden="true">
+            <img class="hunter-id-reverse-card" src="/hunter-id/card-back.png" width="1589" height="990" alt="" draggable="false" />
+            <img class="hunter-id-reverse-case" src="/hunter-id/case-back.png" width="1435" height="1096" alt="" draggable="false" />
+          </div>
         </div></div></div>
         <div class="hunter-id-instruction">
           <img class="hunter-id-prompt" src="/hunter-id/prompt.png" width="388" height="59" alt="Fill out the ID card." />
@@ -111,7 +114,7 @@ export function mountHunterId(host: HTMLElement, options: Options) {
     spin=turn.animate([{transform:'rotateY(0deg)'},{transform:'rotateY(360deg)'}],{duration:motion.matches?0:2000,easing:'cubic-bezier(.45,0,.25,1)',fill:'both'})
     await spin.finished.catch(()=>undefined)
     if(disposed)return
-    spin.cancel();spin=undefined;spinning=false;draft.issued=true;draft.inserted=true;scene.inert=false;sync()
+    spin.cancel();spin=undefined;spinning=false;draft.issued=true;scene.inert=false;sync()
     message.textContent='발급 완료';edit.focus({preventScroll:true})
   },{signal:abort.signal})
   edit.addEventListener('click',()=>{if(spinning||state!=='open')return;draft.issued=false;message.textContent='';sync();inputs[0]!.focus({preventScroll:true})},{signal:abort.signal})
@@ -144,9 +147,10 @@ export function mountHunterId(host: HTMLElement, options: Options) {
       try{
         await Promise.all([...host.querySelectorAll<HTMLImageElement>('img[src]')].map(image=>image.decode()))
         if(disposed||token!==epoch)return
-        card.hidden=!draft.inserted;scene.style.opacity='0';host.hidden=false;pauseFloat()
+        card.hidden=!draft.issued;scene.style.opacity='0';host.hidden=false;pauseFloat()
         const entrance=fade(0,1)
-        if(!draft.inserted){
+        // Drafts replay the insertion on every visit until issuance is confirmed.
+        if(!draft.issued){
           await new Promise<void>(resolve=>{releaseDelay=resolve;delayTimer=setTimeout(resolve,motion.matches?0:600)})
           releaseDelay=undefined
           if(disposed||token!==epoch)return
@@ -155,7 +159,7 @@ export function mountHunterId(host: HTMLElement, options: Options) {
           slide=card.animate([{transform:`translateX(${distance}px)`},{transform:'translateX(0)'}],{duration:motion.matches?0:1000,easing:'cubic-bezier(.2,.75,.25,1)',fill:'both'})
           await slide.finished.catch(()=>undefined)
           if(disposed||token!==epoch)return
-          slide.cancel();slide=undefined;draft.inserted=true
+          slide.cancel();slide=undefined
         }
         await entrance
         if(disposed||token!==epoch)return

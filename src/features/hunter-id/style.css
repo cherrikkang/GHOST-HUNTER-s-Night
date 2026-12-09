@@ -6,7 +6,12 @@
 .hunter-id-turn { position:relative; width:100%; height:100%; transform-style:preserve-3d; }
 .hunter-id-front,.hunter-id-reverse { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; }
 .hunter-id-front { transform:translateZ(1px); }
-.hunter-id-reverse { transform:rotateY(180deg) translateZ(1px); background:linear-gradient(125deg,#f0e7c9,#c1b18c 52%,#e9dfc1); clip-path:polygon(9% 0,39% 0,39% 3%,74% 4%,82% 7%,91% 5%,100% 10%,100% 84%,91% 91%,39% 91%,25% 98%,14% 100%,4% 95%,0 87%,0 77%,4% 68%,13% 62%,13% 20%,9% 20%); }
+.hunter-id-reverse { transform:rotateY(180deg) translateZ(1px); pointer-events:none; }
+.hunter-id-reverse-case { position:absolute; inset:0; width:100%; height:auto; z-index:2; user-select:none; }
+/* Match the reference: the reverse card tucks behind the right upright and
+   both rails, with a small exposed edge at the open left side. */
+.hunter-id-reverse-card { position:absolute; left:-2%; top:24.4%; width:68.3%; height:auto; user-select:none; }
+
 .hunter-id-case { position:absolute; inset:0; width:100%; height:auto; z-index:2; pointer-events:none; user-select:none; }
 /* Extend the original card underneath the rails, including its transparent rounded corners. */
 .hunter-id-card { position:absolute; left:31.7%; top:24.4%; width:68.3%; aspect-ratio:1589/990; container-type:inline-size; }

@@ -145,7 +145,7 @@ export function mountHunterId(host: HTMLElement, options: Options) {
       if(disposed||state!=='closed')return
       state='opening';scene.dataset.state=state;scene.inert=true;sync();const token=++epoch
       try{
-        await Promise.all([...host.querySelectorAll<HTMLImageElement>('img[src]')].map(image=>image.decode()))
+        await Promise.all([document.fonts.load('16px \"Akron Sans NBP\"'), ...[...host.querySelectorAll<HTMLImageElement>('img[src]')].map(image=>image.decode())])
         if(disposed||token!==epoch)return
         card.hidden=!draft.issued;scene.style.opacity='0';host.hidden=false;pauseFloat()
         const entrance=fade(0,1)

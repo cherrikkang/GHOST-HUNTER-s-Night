@@ -1,3 +1,10 @@
+@font-face {
+ font-family:'Akron Sans NBP';
+ src:url('/fonts/akron-sans-nbp-regular.ttf') format('truetype');
+ font-weight:400;
+ font-style:normal;
+ font-display:swap;
+}
 .hunter-id-scene { position:fixed; inset:0; z-index:5; display:grid; place-items:center; isolation:isolate; opacity:0; overflow:hidden; }
 .hunter-id-layout { position:relative; width:min(100vw,160dvh); aspect-ratio:8/5; }
 .hunter-id-position { position:absolute; left:23.6%; top:20.5%; width:48.9%; aspect-ratio:1434/1097; perspective:1400px; }
@@ -16,7 +23,7 @@
 /* Extend the original card underneath the rails, including its transparent rounded corners. */
 .hunter-id-card { position:absolute; left:31.7%; top:24.4%; width:68.3%; aspect-ratio:1589/990; container-type:inline-size; }
 .hunter-id-card-art { display:block; width:100%; height:auto; pointer-events:none; user-select:none; }
-.hunter-id-field { position:absolute; left:20%; width:36.5%; height:6.3%; margin:0; padding:0 1%; border:0; border-radius:0; outline:0; background:transparent; color:#30144d; font:600 2.8cqw/1.1 'Arial',sans-serif; caret-color:#6826a0; text-overflow:ellipsis; min-width:0; color-scheme:light; }
+.hunter-id-field { position:absolute; left:20%; width:36.5%; height:6.3%; margin:0; padding:0 1%; border:0; border-radius:0; outline:0; background:transparent; color:#30144d; font:400 3.6cqw/1 'Akron Sans NBP','Apple SD Gothic Neo','Malgun Gothic',sans-serif; font-synthesis:none; caret-color:#6826a0; text-overflow:ellipsis; min-width:0; color-scheme:light; }
 .hunter-id-field:focus { background:rgb(255 255 255 / .22); box-shadow:0 1px 0 #58317b; }
 .hunter-id-field[readonly] { cursor:default; }
 .hunter-id-field--name { top:30.6%; }

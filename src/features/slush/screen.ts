@@ -15,12 +15,14 @@ export function mountSlush(host:HTMLElement,options:Options){
       <p class="slush-prompt">Click and hold the pouch, then shake it up and down!</p>
       <button class="slush-back" type="button" aria-label="Back — 투두리스트로 돌아가기" disabled><img src="/todo/back.png" alt="" draggable="false"></button>
       <div class="slush-controls"><p class="slush-state" role="status" aria-live="polite">슬러시를 마우스로 잡고 위아래로 흔들어주세요.</p><p class="slush-progress"></p><p class="slush-help">마우스를 놓으면 흔들기가 멈춰요.</p></div>
+      <button class="slush-retry" type="button" aria-label="Retry — 슬러시 다시 마시기" disabled>Retry</button>
       <p class="slush-complete" role="status" hidden>ENERGY CHARGED!</p>
     </div>
   </section>`
   const find=<T extends HTMLElement>(selector:string)=>host.querySelector<T>(selector)!
   const scene=find<HTMLElement>('.slush-detail'),canvas=find<HTMLCanvasElement>('.slush-pouch'),pouch=new SlushPouch(canvas)
   const position=find<HTMLElement>('.slush-pouch-position'),back=find<HTMLButtonElement>('.slush-back')
+  const retry=find<HTMLButtonElement>('.slush-retry')
   const status=find<HTMLElement>('.slush-state'),progress=find<HTMLElement>('.slush-progress'),complete=find<HTMLElement>('.slush-complete')
   let drinks=savedAmount(),remaining=1-drinks/10
   let state:'closed'|'opening'|'open'|'closing'='closed',disposed=false,opening:Promise<void>|undefined,fadeAnimation:Animation|undefined
@@ -30,9 +32,10 @@ export function mountSlush(host:HTMLElement,options:Options){
   const updateUI=()=>{
     scene.dataset.drinks=String(drinks);scene.dataset.remaining=String(10-drinks)
     progress.textContent=`${(10-drinks)*10}% 남음 · ${drinks}/10회`
+    retry.disabled=state!=='open'
     complete.hidden=drinks<10;canvas.setAttribute('aria-disabled',String(drinks>=10))
     canvas.setAttribute('aria-label',`슬러시 ${(10-drinks)*10}% 남음 — 클릭한 채 위아래로 흔들기`)
-    if(drinks>=10)say('다 마셨어요! Back으로 투두리스트에 돌아가세요.')
+    if(drinks>=10)say('다 마셨어요! Retry로 다시 마시거나 Back으로 돌아가세요.')
   }
   function release(){
     const held=grab;grab=undefined;shake.end();scene.dataset.dragging='false'
@@ -47,6 +50,15 @@ export function mountSlush(host:HTMLElement,options:Options){
     if(drinks===10)release()
     else say('한 모금! 잡은 채 위아래로 한 번 더 왕복해주세요.')
   }
+  retry.addEventListener('click',event=>{
+    event.stopPropagation()
+    if(disposed||state!=='open')return
+    release()
+    drinks=0;remaining=1
+    try{sessionStorage.setItem(KEY,'0')}catch{/* A retry still works without storage. */}
+    pouch.draw(1);lastDraw=performance.now()
+    updateUI();say('다시 가득 채웠어요! 슬러시를 잡고 위아래로 흔들어주세요.')
+  },{signal:events.signal})
   canvas.addEventListener('pointerdown',event=>{
     if(state!=='open'||drinks>=10||!pouch.canDrain||grab||event.button!==0)return
     const rect=canvas.getBoundingClientRect(),dx=event.clientX-(rect.left+rect.width/2),dy=event.clientY-(rect.top+rect.height/2)
@@ -83,12 +95,12 @@ export function mountSlush(host:HTMLElement,options:Options){
   }
   async function close(){
     if(state!=='open')return
-    state='closing';scene.dataset.state=state;scene.inert=true;back.disabled=true;release();options.onBeforeClose()
+    state='closing';scene.dataset.state=state;scene.inert=true;back.disabled=retry.disabled=true;release();options.onBeforeClose()
     await fade(1,0);if(disposed)return
     state='closed';scene.dataset.state=state;host.hidden=true;cancelAnimationFrame(raf);options.onClosed(drinks===10)
   }
   back.addEventListener('click',event=>{event.stopPropagation();void close()},{signal:events.signal})
-  scene.addEventListener('keydown',event=>{if(event.key==='Tab'&&state==='open'){event.preventDefault();back.focus({preventScroll:true})}},{signal:events.signal})
+  scene.addEventListener('keydown',event=>{if(event.key==='Tab'&&state==='open'){event.preventDefault();(document.activeElement===back?retry:back).focus({preventScroll:true})}},{signal:events.signal})
   window.addEventListener('blur',release,{signal:events.signal})
   window.addEventListener('resize',release,{signal:events.signal})
   document.addEventListener('visibilitychange',()=>{if(document.hidden)release()},{signal:events.signal})
@@ -106,7 +118,7 @@ export function mountSlush(host:HTMLElement,options:Options){
           await Promise.all([pouch.load(),...[...host.querySelectorAll('img')].map(img=>img.decode())]);if(disposed)return
           remaining=1-drinks/10;pouch.draw(remaining);updateUI();host.hidden=false;scene.style.opacity='0';lastTick=performance.now();raf=requestAnimationFrame(tick)
           await fade(0,1);if(disposed)return
-          state='open';scene.dataset.state=state;scene.inert=false;back.disabled=false;back.focus({preventScroll:true})
+          state='open';scene.dataset.state=state;scene.inert=false;back.disabled=retry.disabled=false;back.focus({preventScroll:true})
           if(drinks<10)say('슬러시를 클릭한 채 위아래로 흔들어주세요.')
         }catch(error){release();cancelAnimationFrame(raf);state='closed';scene.dataset.state=state;host.hidden=true;throw error}
       })();return opening

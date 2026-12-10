@@ -2,12 +2,17 @@
 .disco-object{top:32px}.disco-object::before{content:'';position:absolute;left:44.2%;bottom:99%;height:44px;width:2.8%;background:linear-gradient(90deg,#17121b,#4c414a 55%,#110e15);pointer-events:none}
 @media(max-aspect-ratio:4/5){.disco-object{top:120px}.disco-object::before{height:132px}}
 
-/* Decorative DJ: separate from capturable ghosts and behind the fixed booth.
+/* Decorative DJ: body behind the fixed booth, clipped hands above its decks.
    All internal dimensions are relative to this one responsive placement group. */
 .disco-dj{position:absolute;left:var(--dj-left);top:var(--dj-top);width:var(--dj-width);aspect-ratio:580/700;pointer-events:none;isolation:isolate}
 .disco-dj img{position:absolute;display:block;height:auto;pointer-events:none;user-select:none}
 .disco-dj-ghost{left:28%;top:0;width:72%;z-index:0;transform-origin:50% 84%}
 .disco-dj-booth{left:0;bottom:0;width:100%;z-index:1}
+/* Reuse the unmodified PNG in the exact same coordinate/animation plane.
+   Only the two hands cross the booth; the body and tail stay behind it. */
+.disco-dj-hand{z-index:2}
+.disco-dj-hand--left{clip-path:polygon(0 58%,17.5% 58%,18% 71%,15% 78%,15% 89%,0 89%)}
+.disco-dj-hand--right{clip-path:polygon(59% 72%,67% 73%,75% 80%,76% 100%,61% 100%,59% 88%,56% 81%)}
 .living-disco[data-running=true] .disco-dj-ghost{animation:disco-dj-beat 600ms infinite;will-change:transform}
 @keyframes disco-dj-beat{
   0%,100%{transform:translateY(0) rotate(-1.7deg) scale(.999,1.006);animation-timing-function:cubic-bezier(.4,0,.7,1)}

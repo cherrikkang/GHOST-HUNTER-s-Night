@@ -1,3 +1,4 @@
+import { mountBackyardTwins } from './backyard-twins'
 import { mountBackyardAmbient } from './backyard-ambient'
 import { mountAtticUfo } from './attic-ufo'
 import { mountAtticLava } from './attic-lava'
@@ -44,6 +45,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   const atticUfo = mountAtticUfo(scene)
   const backyardAmbient = mountBackyardAmbient(scene)
   const capture = mountMyRoomCapture(scene)
+  const backyardTwins = mountBackyardTwins(scene,talking=>{if(talking)capture.pause(true);else if(!suspended&&ready&&scene.dataset.locationId==='backyard')capture.resume()})
   const dial = mountSideDial(hud, action => {
     if (!ready || suspended || scene.dataset.transitioning === 'true') return
     const detail: HuntActionDetail = { action: action as 'id' | 'weapon', locationId: location.id }
@@ -107,6 +109,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     atticLava.deactivate()
     atticUfo.deactivate()
     backyardAmbient.deactivate()
+    backyardTwins.deactivate()
     dial.setEnabled(false)
     scene.dataset.transitioning = 'true'
     try {
@@ -170,18 +173,20 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       if (ready && next.id === 'attic') atticLava.activate()
       if (ready && next.id === 'attic') atticUfo.activate()
       if (ready && next.id === 'backyard') backyardAmbient.activate()
+      if (ready && next.id === 'backyard') backyardTwins.activate()
       host.dispatchEvent(new CustomEvent('hunt:locationchange', { detail: { locationId: next.id, name: next.name } }))
     } finally {
       if (!disposed && epoch === navigationEpoch) {
         scene.dataset.transitioning = 'false'
         dial.setEnabled(ready && !suspended)
-        if (ready && !suspended && hasRoomGhosts(location.id)) capture.activate()
+        if (ready && !suspended && hasRoomGhosts(location.id) && scene.dataset.backyardDialogue !== 'true') capture.activate()
         if (ready && !suspended && location.id === 'living-room') disco.activate()
         if (ready && !suspended && location.id === 'my-room') ambient.activate()
         if (ready && !suspended && location.id === 'attic') atticRobot.activate()
         if (ready && !suspended && location.id === 'attic') atticLava.activate()
         if (ready && !suspended && location.id === 'attic') atticUfo.activate()
         if (ready && !suspended && location.id === 'backyard') backyardAmbient.activate()
+        if (ready && !suspended && location.id === 'backyard') backyardTwins.activate()
       }
     }
   }
@@ -206,6 +211,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     if (location.id === 'attic') atticLava.activate()
     if (location.id === 'attic') atticUfo.activate()
     if (location.id === 'backyard') backyardAmbient.activate()
+    if (location.id === 'backyard') backyardTwins.activate()
     clearTimeout(revealTimer)
     hud.inert = false
     hud.removeAttribute('aria-hidden')
@@ -232,6 +238,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     atticLava.deactivate()
     atticUfo.deactivate()
     backyardAmbient.deactivate()
+    backyardTwins.deactivate()
     options.onAction?.(detail)
     host.dispatchEvent(new CustomEvent<HuntActionDetail>('hunt:action', { detail }))
     if (detail.action === 'previous' || detail.action === 'next') {
@@ -254,6 +261,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       atticLava.deactivate()
       atticUfo.deactivate()
       backyardAmbient.deactivate()
+      backyardTwins.deactivate()
       // Freeze the last displayed location when opening a detail screen, even
       // if rapid arrow inputs have left a transition or queued moves pending.
       suspended = true
@@ -279,6 +287,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       if (location.id === 'attic') atticLava.activate()
       if (location.id === 'attic') atticUfo.activate()
       if (location.id === 'backyard') backyardAmbient.activate()
+      if (location.id === 'backyard') backyardTwins.activate()
       hud.inert = false
       hud.removeAttribute('aria-hidden')
       buttons.forEach(button => { button.disabled = false })
@@ -317,6 +326,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       atticLava.dispose()
       atticUfo.dispose()
       backyardAmbient.dispose()
+      backyardTwins.dispose()
       controller.abort()
       buttonSizes.disconnect()
       clearTimeout(revealTimer)

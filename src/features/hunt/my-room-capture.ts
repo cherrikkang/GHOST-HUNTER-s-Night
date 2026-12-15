@@ -33,7 +33,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   let statusMessage=''
   const notify=()=>scene.dispatchEvent(new CustomEvent('capture:tracking',{detail:{state,message:statusMessage}}))
   const say=(text:string)=>{if(statusMessage!==text){statusMessage=text;notify()}}
-  const overMenu=(point:Point)=>!!document.elementFromPoint(point.x,point.y)?.closest('.hunt-dial,button')
+  const overMenu=(point:Point)=>!!document.elementFromPoint(point.x,point.y)?.closest('.hunt-dial,button,.backyard-twins')
   const loseHand=()=>{aim=goal=undefined;cursor.hidden=true;ghosts.forEach(ghost=>{ghost.contact=0})}
 
   function stopTracking() {
@@ -201,6 +201,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     layer.hidden=true;if(!keepCamera||state!=='running')stopTracking();else loseHand()
   }
   function resume() {
+    if(scene.dataset.backyardDialogue==='true')return
     if(pausedAt===null){activate();return}
     weaponView.setVisible(true)
     const delta=performance.now()-pausedAt;pausedAt=null
@@ -215,7 +216,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     stopTracking();ghosts.forEach(ghost=>{ghost.shot?.dispose();ghost.lasso?.dispose();ghost.node.remove()});ghosts=[];replacements=[];say('')
   }
   function activate() {
-    if(active||disposed)return
+    if(active||disposed||scene.dataset.backyardDialogue==='true')return
     equipped=loadout.weapon;weaponView.sync();weaponView.setVisible(true)
     active=true;lastTick=performance.now();animationFrame=requestAnimationFrame(tick)
     say(loadout.weapon==='yoyo'?'요요 장착! 검지로 닿거나 유령을 클릭해 올가미로 잡으세요.':'검지로 닿거나 유령을 클릭하면 잡을 수 있어요.')
@@ -267,7 +268,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   // Text changes after one capture must never delete or relocate other ghosts.
   // Resize is the only layout change that rebuilds positions.
   scene.addEventListener('click',event=>{
-    if(!active||roomProgress().count>=roomProgress().target)return
+    if(!active||scene.dataset.backyardDialogue==='true'||roomProgress().count>=roomProgress().target)return
     if((event.target as Element).closest('button,.hunt-dial'))return
     const point={x:event.clientX,y:event.clientY},now=performance.now();if(state==='off'){aim=goal=point;cursor.hidden=false;cursor.style.transform=`translate(${point.x}px,${point.y}px)`}
     const hit=[...ghosts].reverse().find(g=>g.caught===null&&g.lifecycle!=='capturing'&&now-g.born>=g.duration&&alpha&&opaqueAt(point,poseAt(g,now),alpha,image.naturalWidth,image.naturalHeight))

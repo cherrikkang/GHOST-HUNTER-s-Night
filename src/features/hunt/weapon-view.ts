@@ -22,6 +22,7 @@ export function mountWeaponView(scene:HTMLElement){
   void fitWeapon(id).then(fit=>{if(token!==fitting)return;for(const [key,value] of Object.entries(fit)){image.style.setProperty(key,value+'%');plane.style.setProperty(key,value+'%')}image.style.visibility='visible'}).catch(()=>{if(token===fitting){image.style.cssText='width:100%;height:100%;left:0;top:0';image.style.visibility='visible';plane.style.cssText='width:100%;height:100%;left:0;top:0'}})
  }
  function step(now:number,aim:Point|undefined,dt:number){
+  if(root.hidden)return
   const blend=1-Math.exp(-dt*12);rx+=((aim?(aim.y/innerHeight-.5)*-8:0)-rx)*blend;ry+=((aim?(aim.x/innerWidth-.5)*10:0)-ry)*blend
   sway.style.transform=`rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${ry*.4}deg)`
   if(blaster){

@@ -42,7 +42,7 @@ export function mountSlush(host:HTMLElement,options:Options){
   const status=find<HTMLElement>('.slush-state'),progress=find<HTMLElement>('.slush-progress'),complete=find<HTMLElement>('.slush-complete')
   let drinks=savedAmount(),remaining=1-drinks/5
   let state:'closed'|'opening'|'open'|'closing'='closed',disposed=false,opening:Promise<void>|undefined,fadeAnimation:Animation|undefined
-  let raf=0,lastDraw=0,lastTick=0,feedback:Animation|undefined
+  let raf=0,lastTick=0,feedback:Animation|undefined
   const say=(text:string)=>{if(status.textContent!==text)status.textContent=text}
   const camera=mountSlushCamera(scene,{onSip:()=>drink(),onStatus:say})
   const updateUI=()=>{
@@ -58,6 +58,7 @@ export function mountSlush(host:HTMLElement,options:Options){
     drinks++;try{sessionStorage.setItem(KEY,String(drinks))}catch{/* In-memory state remains available. */}
     updateUI()
     feedback?.cancel();feedback=scene.querySelector<HTMLElement>('.slush-pouch-feedback')!.animate([{transform:'translateY(0)'},{transform:'translateY(-5px)'},{transform:'translateY(3px)'},{transform:'translateY(0)'}],{duration:260,easing:'ease-out'})
+    wakeDraw()
     if(drinks===5)camera.celebrate()
     else say('한 모금! 잘 마셨어요.')
   }
@@ -66,17 +67,21 @@ export function mountSlush(host:HTMLElement,options:Options){
     if(disposed||state!=='open')return
     drinks=0;remaining=1;feedback?.cancel();camera.reset()
     try{sessionStorage.setItem(KEY,'0')}catch{/* A retry still works without storage. */}
-    pouch.draw(1);lastDraw=performance.now()
+    pouch.draw(1);wakeDraw()
     updateUI();say('다시 가득 채웠어요! 입을 열었다 닫아 마셔보세요.')
   },{signal:events.signal})
+  // Liquid changes only after a sip/retry. Leave a fully settled pouch idle.
+  function wakeDraw(){if(!raf&&!disposed&&state!=='closed'&&!document.hidden){lastTick=performance.now();raf=requestAnimationFrame(tick)}}
   function tick(now:number){
-    if(disposed||state==='closed')return
+    raf=0
+    if(disposed||state==='closed'||document.hidden)return
     const dt=Math.min((now-lastTick)/1000,.05);lastTick=now
     const target=1-drinks/5
-    if(Math.abs(remaining-target)>.0001){remaining+=(target-remaining)*(1-Math.exp(-dt*10));pouch.draw(remaining);lastDraw=now}
-    else if(now-lastDraw>1000){remaining=target;pouch.draw(remaining);lastDraw=now}
-    raf=requestAnimationFrame(tick)
+    if(Math.abs(remaining-target)>.0001){remaining+=(target-remaining)*(1-Math.exp(-dt*10));pouch.draw(remaining);raf=requestAnimationFrame(tick)}
+    else if(remaining!==target){remaining=target;pouch.draw(remaining)}
   }
+  document.addEventListener('visibilitychange',()=>{cancelAnimationFrame(raf);raf=0;if(!document.hidden)wakeDraw()},{signal:events.signal})
+
   const fade=async(from:number,to:number)=>{
     fadeAnimation=scene.animate([{opacity:from},{opacity:to}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:300,easing:'ease-in-out',fill:'both'})
     await fadeAnimation.finished.catch(()=>undefined);if(disposed)return
@@ -96,7 +101,7 @@ export function mountSlush(host:HTMLElement,options:Options){
     if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus()}
     else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus()}
   },{signal:events.signal})
-  window.addEventListener('pagehide',()=>{cancelAnimationFrame(raf)},{signal:events.signal})
+  window.addEventListener('pagehide',()=>{cancelAnimationFrame(raf);raf=0},{signal:events.signal})
   window.addEventListener('pageshow',event=>{if(event.persisted&&state==='open'){lastTick=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}},{signal:events.signal})
   const size=new ResizeObserver(entries=>{const width=entries[0]?.contentRect.width??0;if(width)back.style.setProperty('--hover-scale',String(1+3/width))});size.observe(back)
   updateUI()

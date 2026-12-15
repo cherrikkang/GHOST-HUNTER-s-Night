@@ -1,4 +1,4 @@
-import SlushVisionWorker from './vision.worker?worker&inline'
+import SlushVisionWorker from './vision.worker?worker'
 import { MouthCycle } from './gestures'
 import { RainbowSilhouette } from './rainbow'
 type Options={onSip:()=>void;onStatus:(message:string)=>void}
@@ -116,7 +116,7 @@ export function mountSlushCamera(scene:HTMLElement,options:Options){
     }).catch(()=>{if(token===session){busy=false;mouth.lost()}})
    }
   }
-  frame=requestAnimationFrame(loop)
+  if(canDrink||finaleStart!==null)frame=requestAnimationFrame(loop)
  }
  start.addEventListener('click',event=>{event.stopPropagation();void startCamera()},{signal:events.signal})
  stopButton.addEventListener('click',()=>stop(),{signal:events.signal})
@@ -128,7 +128,7 @@ export function mountSlushCamera(scene:HTMLElement,options:Options){
  return{
   open(complete:boolean){active=true;canDrink=!complete;sync()},
   close(){active=false;stop();},
-  reset(){clearFinale();canDrink=true;epoch++;mouth.resetCycle();sync()},
+  reset(){clearFinale();canDrink=true;epoch++;mouth.resetCycle();sync();if(active&&state==='running'&&!frame)frame=requestAnimationFrame(loop)},
   celebrate(){canDrink=false;epoch++;mouth.resetCycle();sync();if(state==='running'){clearFinale();finaleStart=performance.now();window.classList.add('is-charged');scene.dataset.finale='true'}},
   dispose(){disposed=true;active=false;stop();events.abort()},
  }

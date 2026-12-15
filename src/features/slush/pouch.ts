@@ -19,7 +19,7 @@ export class SlushPouch {
   get canDrain(){return this.loaded}
   contains(u:number,v:number){
     if(!this.hitAlpha||u<0||v<0||u>=1||v>=1)return false
-    return this.hitAlpha[(Math.floor(v*this.height)*this.width+Math.floor(u*this.width))*4+3]!>40
+    return this.hitAlpha[(Math.floor(v*this.height)*this.width+Math.floor(u*this.width))]!>40
   }
   load(){
     if(!this.pending)this.pending=Promise.all([this.empty.decode(),this.material.decode(),this.content.decode()]).then(()=>{
@@ -34,7 +34,8 @@ export class SlushPouch {
     const emptyCtx=original.getContext('2d',{willReadFrequently:true})!,materialCtx=base.getContext('2d',{willReadFrequently:true})!,maskCtx=fixed.getContext('2d')!,liquidCtx=this.liquid.getContext('2d')!
     emptyCtx.drawImage(this.empty,0,0);materialCtx.drawImage(this.material,0,0)
     const empty=emptyCtx.getImageData(0,0,w,h),material=materialCtx.getImageData(0,0,w,h),mask=maskCtx.createImageData(w,h)
-    this.hitAlpha=empty.data
+    this.hitAlpha=new Uint8ClampedArray(w*h)
+    for(let i=0;i<this.hitAlpha.length;i++)this.hitAlpha[i]=empty.data[i*4+3]!
     // These two same-coordinate exports differ only at the supplied print.
     // Preserve those exact original pixels, plus the original yellow straw.
     for(let i=0;i<empty.data.length;i+=4){

@@ -40,10 +40,10 @@ export function mountAtticRobot(scene:HTMLElement){
   spot.setAttribute('transform',`translate(${p.target.x} ${p.target.y}) scale(${p.scale})`)
   root.dataset.state=walk.moving?'walking':'scanning';root.dataset.x=String(at.x);root.dataset.y=String(at.y)
  }
- function tick(now:number){frame=0;if(!wanted||disposed||document.hidden)return;const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;if(!motion.matches)walk.step(dt);paint();frame=requestAnimationFrame(tick)}
+ function tick(now:number){frame=0;if(!wanted||disposed||document.hidden)return;const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;if(!motion.matches)walk.step(dt);paint();if(!motion.matches)frame=requestAnimationFrame(tick)}
  function start(){cancelAnimationFrame(frame);frame=0;if(!wanted||disposed||document.hidden)return;resize();paint();last=performance.now();frame=requestAnimationFrame(tick)}
  const observer=new ResizeObserver(()=>{if(wanted){resize();paint()}});observer.observe(scene)
- document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(frame);frame=0;root.dataset.running='false';sound.stop()}else if(wanted){root.dataset.running='true';start()}},{signal:events.signal})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(frame);frame=0;root.dataset.running='false';sound.stop()}else if(wanted){root.dataset.running=String(!motion.matches);start()}},{signal:events.signal})
  motion.addEventListener('change',start,{signal:events.signal})
  function deactivate(){wanted=false;cancelAnimationFrame(frame);frame=0;root.hidden=true;mute.hidden=true;sound.stop();root.dataset.running='false'}
  return{
@@ -51,7 +51,7 @@ export function mountAtticRobot(scene:HTMLElement){
    // Never overlay a second robot on the original backdrop with its baked-in prop.
    const background=scene.querySelector<HTMLImageElement>('.hunt-background.is-current')
    if(disposed||wanted||!background?.src.includes('/hunt/attic-clean.png'))return
-   wanted=true;root.hidden=false;mute.hidden=false;root.dataset.running='true';start()},
+   wanted=true;root.hidden=false;mute.hidden=false;root.dataset.running=String(!motion.matches);start()},
   deactivate,
   dispose(){disposed=true;deactivate();events.abort();observer.disconnect();mute.remove();root.remove()},
  }

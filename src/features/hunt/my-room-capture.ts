@@ -4,7 +4,7 @@ import { loadout } from '../../core/loadout'
 import { createSlimeShot } from './slime-shot'
 import { createYoyoLasso } from './yoyo-lasso'
 import { getCaptureProgress, hasRoomGhosts } from './progress'
-import CaptureWorker from './capture.worker?worker&inline'
+import CaptureWorker from './capture.worker?worker'
 import { ghostBounds, mirroredPoint, opaqueAt, overlaps } from './capture-geometry'
 import type { Box, GhostPose, Point } from './capture-geometry'
 
@@ -83,7 +83,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   function poseAt(ghost:Ghost,now:number):GhostPose {
     if(ghost.frozen)return ghost.frozen
     const time=(now-ghost.born)/1000,t=Math.min(1,Math.max(0,(now-ghost.born)/ghost.duration))
-    return {...ghost,x:ghost.x+(motion.matches?0:Math.sin(time*.65+ghost.phase)*3),y:ghost.y+(motion.matches?0:8*Math.pow(1-t,2)+Math.sin(time*.8+ghost.phase)*4)}
+    return {width:ghost.width,height:ghost.height,rotation:ghost.rotation,flip:ghost.flip,x:ghost.x+(motion.matches?0:Math.sin(time*.65+ghost.phase)*3),y:ghost.y+(motion.matches?0:8*Math.pow(1-t,2)+Math.sin(time*.8+ghost.phase)*4)}
   }
   function catchGhost(ghost:Ghost,now:number) {
     if(ghost.caught!==null||ghost.lifecycle==='capturing'||roomProgress().count>=roomProgress().target)return
@@ -146,12 +146,14 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     }
     weaponView.step(now,aim,dt)
     if(roomProgress().count>=roomProgress().target){replacements=[];for(const g of ghosts)if(g.caught===null){g.shot?.dispose();g.shot=undefined;g.lasso?.dispose();g.lasso=undefined;g.caught=now;g.lifecycle='departing';g.node.classList.add('is-departing')}if(state!=='off')stopTracking()}
+    const handCanCapture=state==='running'&&!!aim&&!overMenu(aim)
     for(const ghost of ghosts){
       const pose=poseAt(ghost,now)
       ghost.node.style.transform=`translate(${pose.x-ghost.width/2}px,${pose.y-ghost.height/2}px) rotate(${ghost.rotation}rad) scaleX(${ghost.flip})`
       const progress=Math.min(1,(now-ghost.born)/ghost.duration)
-      ghost.node.style.opacity=String(progress)
-      ghost.node.dataset.emerged=String(progress>=1)
+      const opacity=String(progress),emerged=String(progress>=1)
+      if(ghost.node.style.opacity!==opacity)ghost.node.style.opacity=opacity
+      if(ghost.node.dataset.emerged!==emerged)ghost.node.dataset.emerged=emerged
       if(progress>=1&&ghost.lifecycle==='appearing'){ghost.lifecycle='floating';ghost.node.dataset.state='floating'}
       if(ghost.lifecycle==='capturing'&&ghost.captureWeapon==='blaster'){
         const result=ghost.shot!.update(now-ghost.captureStart!),p=result.impact,sprite=ghost.node.querySelector('img')!
@@ -177,7 +179,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
       }
       if(ghost.caught===null&&now>=ghost.expires&&roomProgress().count<roomProgress().target){ghost.caught=now;ghost.lifecycle='departing';ghost.node.dataset.state='departing';ghost.node.classList.add('is-departing');replacements.push({id:ghost.id,at:now+2000+Math.random()*2000})}
       if(ghost.caught!==null){if(now-ghost.caught>=300)ghost.node.remove();continue}
-      const touching=state==='running'&&aim&&!overMenu(aim)&&now-ghost.born>=ghost.duration&&alpha&&opaqueAt(aim,pose,alpha,image.naturalWidth,image.naturalHeight)
+      const touching=handCanCapture&&aim&&now-ghost.born>=ghost.duration&&alpha&&opaqueAt(aim,pose,alpha,image.naturalWidth,image.naturalHeight)
       if(touching){if(!ghost.contact)ghost.contact=now;if(now-ghost.contact>=150)catchGhost(ghost,now)}else ghost.contact=0
     }
     ghosts=ghosts.filter(ghost=>ghost.caught===null||now-ghost.caught<300)

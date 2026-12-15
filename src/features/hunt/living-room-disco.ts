@@ -35,19 +35,24 @@ export function mountLivingRoomDisco(scene:HTMLElement,onPlay:()=>void=()=>{}){
   root.style.setProperty('--dj-top',top+'px')
   root.style.setProperty('--dj-bounce',Math.min(12,djWidth/429*10)+'px')
  }
+ // The sphere's projection is static. Precompute it once, in double precision,
+ // retaining the exact original sampling and rounding for every output pixel.
+ const projection:{i:number;longitude:number;extent:number;row:number}[]=[]
+ for(let y=0;y<192;y++){
+  const ny=(y+.5-96)/96,extent=Math.sqrt(Math.max(0,1-ny*ny)),row=Math.round(301+ny*154)*382
+  for(let x=0;x<192;x++){
+   const nx=(x+.5-96)/96,i=(y*192+x)*4
+   if(nx*nx+ny*ny>1)continue
+   projection.push({i,longitude:Math.asin(Math.max(-1,Math.min(1,nx/Math.max(extent,.001)))),extent,row})
+   pixels.data[i+3]=255
+  }
+ }
  function paintSurface(t:number){
   if(!source)return
-  for(let y=0;y<192;y++){
-   const ny=(y+.5-96)/96,extent=Math.sqrt(Math.max(0,1-ny*ny))
-   for(let x=0;x<192;x++){
-    const nx=(x+.5-96)/96,i=(y*192+x)*4
-    if(nx*nx+ny*ny>1){pixels.data[i+3]=0;continue}
-    const longitude=Math.asin(Math.max(-1,Math.min(1,nx/Math.max(extent,.001))))
-    const u=((longitude/Math.PI+.5+t/(Math.PI*2))%1+1)%1
-    const sx=Math.round(171+((u*2)-1)*150*extent),sy=Math.round(301+ny*154),si=(sy*382+Math.max(0,Math.min(381,sx)))*4
-    for(let k=0;k<3;k++)pixels.data[i+k]=source.data[si+k]!
-    pixels.data[i+3]=255
-   }
+  for(const {i,longitude,extent,row} of projection){
+   const u=((longitude/Math.PI+.5+t/(Math.PI*2))%1+1)%1
+   const sx=Math.round(171+((u*2)-1)*150*extent),si=(row+Math.max(0,Math.min(381,sx)))*4
+   pixels.data[i]=source.data[si]!;pixels.data[i+1]=source.data[si+1]!;pixels.data[i+2]=source.data[si+2]!
   }
   sphere.putImageData(pixels,0,0)
  }

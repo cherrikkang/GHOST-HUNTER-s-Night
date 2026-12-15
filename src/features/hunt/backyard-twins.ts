@@ -1,6 +1,6 @@
 import './backyard-twins.css'
 const LINES=['Who are you?','You’ll have to defeat the Cupcake Spider to get past us!']
-/** Page-lifetime story state; no score mutation and no spider game yet. */
+/** Page-lifetime story state; no score mutation and mission handoff event. */
 export function mountBackyardTwins(scene:HTMLElement,onTalking:(talking:boolean)=>void){
  const events=new AbortController(),reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const root=document.createElement('section');root.className='backyard-twins';root.hidden=true;root.setAttribute('aria-label','쌍둥이 유령과 대화')
@@ -18,7 +18,7 @@ export function mountBackyardTwins(scene:HTMLElement,onTalking:(talking:boolean)
   if(!talking){talking=true;hint.hidden=true;dialogue.hidden=false;onTalking(true);render();type();return}
   const line=LINES[index]!;if(chars<line.length){clearTimeout(typing);chars=line.length;live.textContent=line;render();return}
   if(index===0){index=1;chars=0;live.textContent='';render();type();return}
-  complete=true;talking=false;clearTimeout(typing);dialogue.hidden=true;character.disabled=true;status();onTalking(false);scene.dispatchEvent(new CustomEvent('backyard:twins-complete',{detail:{readyForCupcakeSpider:true}}))
+  const r=root.querySelector('.twins-art')!.getBoundingClientRect(),source={left:r.left,top:r.top,width:r.width,height:r.height};complete=true;talking=false;clearTimeout(typing);dialogue.hidden=true;character.disabled=true;root.hidden=true;status();onTalking(false);scene.dispatchEvent(new CustomEvent('backyard:twins-complete',{detail:{readyForCupcakeSpider:true,source}}))
  }
  root.addEventListener('click',e=>{e.stopPropagation();if((e.target as Element).closest('button'))advance()},{signal:events.signal})
  scene.addEventListener('click',e=>{if(!active||!talking||root.contains(e.target as Node)||(e.target as Element).closest('button,.hunt-dial'))return;e.stopImmediatePropagation();advance()},{signal:events.signal,capture:true})
@@ -27,7 +27,7 @@ export function mountBackyardTwins(scene:HTMLElement,onTalking:(talking:boolean)
  return{
   activate(){
    if(active||disposed||scene.dataset.locationId!=='backyard')return
-   active=true;root.hidden=false;const token=++epoch
+   active=true;root.hidden=complete;const token=++epoch
    if(!seen){seen=true;arrived=false;status();arrival=position.animate([{left:'65%',top:'35%',width:'10%',opacity:.4},{left:'50%',top:matchMedia('(max-aspect-ratio: 4/5)').matches?'44%':'45%',width:matchMedia('(max-aspect-ratio: 4/5)').matches?'75%':'34%',opacity:.95}],{duration:reduced.matches?0:2800,easing:'cubic-bezier(.25,.1,.25,1)'})
     void arrival.finished.then(()=>{if(!active||disposed||token!==epoch)return;arrived=true;character.disabled=false;hint.hidden=false;status()}).catch(()=>{})
    }else{arrived=true;character.disabled=complete;hint.hidden=talking||complete;dialogue.hidden=!talking;if(talking){onTalking(true);render();type()}status()}

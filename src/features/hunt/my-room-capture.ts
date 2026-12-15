@@ -13,6 +13,7 @@ type Ghost = GhostPose & { node:HTMLDivElement; born:number; phase:number; conta
 /** Owned by the room shell. Activation never requests camera permission. */
 export function mountMyRoomCapture(scene:HTMLElement) {
   const weaponView=mountWeaponView(scene)
+  let interaction:((point:Point|null)=>void)|undefined
   let equipped=loadout.weapon
   const roomProgress=()=>getCaptureProgress(scene.dataset.locationId)
   const events=new AbortController()
@@ -34,7 +35,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   const notify=()=>scene.dispatchEvent(new CustomEvent('capture:tracking',{detail:{state,message:statusMessage}}))
   const say=(text:string)=>{if(statusMessage!==text){statusMessage=text;notify()}}
   const overMenu=(point:Point)=>!!document.elementFromPoint(point.x,point.y)?.closest('.hunt-dial,button,.backyard-twins')
-  const loseHand=()=>{aim=goal=undefined;cursor.hidden=true;ghosts.forEach(ghost=>{ghost.contact=0})}
+  const loseHand=()=>{aim=goal=undefined;cursor.hidden=true;interaction?.(null);ghosts.forEach(ghost=>{ghost.contact=0})}
 
   function stopTracking() {
     session++;state='off';busy=false;clearTimeout(modelTimeout);rejectReady?.(Error('cancelled'));rejectReady=undefined
@@ -128,7 +129,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   }
   function tick(now:number) {
     if(!active||disposed)return
-    if(equipped!==loadout.weapon){equipped=loadout.weapon;weaponView.sync();resetField()}
+    if(!interaction&&equipped!==loadout.weapon){equipped=loadout.weapon;weaponView.sync();resetField()}
     const dt=Math.min((now-lastTick)/1000,.05);lastTick=now
     if(state==='running'){
       if(lastResult&&now-lastResult>320){loseHand();say('손을 보여주세요. 검지 끝으로 유령에 닿아보세요.')}
@@ -144,6 +145,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
         }).catch(()=>{if(token===session)busy=false})
       }
     }
+    if(interaction){cursor.hidden=true;interaction(state==='running'&&aim?aim:null);animationFrame=state==='running'?requestAnimationFrame(tick):0;return}
     weaponView.step(now,aim,dt)
     if(roomProgress().count>=roomProgress().target){replacements=[];for(const g of ghosts)if(g.caught===null){g.shot?.dispose();g.shot=undefined;g.lasso?.dispose();g.lasso=undefined;g.caught=now;g.lifecycle='departing';g.node.classList.add('is-departing')}if(state!=='off')stopTracking()}
     const handCanCapture=state==='running'&&!!aim&&!overMenu(aim)
@@ -203,7 +205,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     layer.hidden=true;if(!keepCamera||state!=='running')stopTracking();else loseHand()
   }
   function resume() {
-    if(scene.dataset.backyardDialogue==='true')return
+    if((scene.dataset.backyardDialogue==='true'||scene.dataset.cupcakeMissionActive==='true'))return
     if(pausedAt===null){activate();return}
     weaponView.setVisible(true)
     const delta=performance.now()-pausedAt;pausedAt=null
@@ -218,14 +220,14 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     stopTracking();ghosts.forEach(ghost=>{ghost.shot?.dispose();ghost.lasso?.dispose();ghost.node.remove()});ghosts=[];replacements=[];say('')
   }
   function activate() {
-    if(active||disposed||scene.dataset.backyardDialogue==='true')return
+    if(active||disposed||(scene.dataset.backyardDialogue==='true'||scene.dataset.cupcakeMissionActive==='true'))return
     equipped=loadout.weapon;weaponView.sync();weaponView.setVisible(true)
     active=true;lastTick=performance.now();animationFrame=requestAnimationFrame(tick)
     say(loadout.weapon==='yoyo'?'요요 장착! 검지로 닿거나 유령을 클릭해 올가미로 잡으세요.':'검지로 닿거나 유령을 클릭하면 잡을 수 있어요.')
     void loadSprite().then(()=>{if(active&&!disposed)resetField()}).catch(()=>{if(active){say('유령 이미지를 불러오지 못했어요. 새로고침 후 다시 시도해주세요.')}})
   }
   async function startTracking() {
-    if(!active||state!=='off'||roomProgress().count>=roomProgress().target)return
+    if(!active||state!=='off'||(!interaction&&roomProgress().count>=roomProgress().target))return
     stopTracking();state='loading';const token=session
     say('카메라 권한을 확인하고 있어요…')
     let stage:'camera'|'model'='camera'
@@ -257,20 +259,20 @@ export function mountMyRoomCapture(scene:HTMLElement) {
       stream?.getVideoTracks().forEach(track=>track.addEventListener('ended',()=>{
         if(token===session){stopTracking();say('카메라 연결이 끊겼어요. 연결을 확인하고 손 아이콘을 다시 눌러주세요.')}
       },{once:true}))
-      state='running';lastResult=performance.now();say('손을 보여주세요. 검지 끝으로 유령에 닿아보세요.')
+      state='running';lastResult=performance.now();if(interaction&&!animationFrame){lastTick=performance.now();animationFrame=requestAnimationFrame(tick)}say('손을 보여주세요. 검지 끝으로 유령에 닿아보세요.')
     }catch(error){
       if(token!==session)return
       const e=error as Error;stopTracking()
       say(e.message==='secure'?'카메라는 HTTPS 또는 localhost에서 사용할 수 있어요. 해당 주소에서 다시 시작해주세요.':e.name==='NotAllowedError'?'카메라 권한이 거부됐어요. 브라우저 설정에서 허용한 뒤 손 아이콘을 다시 눌러주세요.':e.name==='NotFoundError'?'카메라가 없어요. 카메라 연결 후 손 아이콘을 다시 눌러주세요.':stage==='model'?'손 인식 모델 로딩에 실패했어요. 연결을 확인하고 손 아이콘을 다시 눌러주세요.':'카메라를 열지 못했어요. 다른 앱의 사용 여부와 연결을 확인한 뒤 다시 시작해주세요.')
     }
   }
-  scene.addEventListener('pointermove',event=>{if(!active||state!=='off')return;if(overMenu({x:event.clientX,y:event.clientY})){loseHand();return}aim=goal={x:event.clientX,y:event.clientY};cursor.hidden=false;cursor.style.transform=`translate(${aim.x}px,${aim.y}px)`},{signal:events.signal})
+  scene.addEventListener('pointermove',event=>{if(!active||interaction||state!=='off')return;if(overMenu({x:event.clientX,y:event.clientY})){loseHand();return}aim=goal={x:event.clientX,y:event.clientY};cursor.hidden=false;cursor.style.transform=`translate(${aim.x}px,${aim.y}px)`},{signal:events.signal})
   scene.addEventListener('pointerleave',()=>{if(state==='off')loseHand()},{signal:events.signal})
-  window.addEventListener('resize',()=>{if(active)resetField()},{signal:events.signal})
+  window.addEventListener('resize',()=>{if(active&&!interaction)resetField();else if(interaction)loseHand()},{signal:events.signal})
   // Text changes after one capture must never delete or relocate other ghosts.
   // Resize is the only layout change that rebuilds positions.
   scene.addEventListener('click',event=>{
-    if(!active||scene.dataset.backyardDialogue==='true'||roomProgress().count>=roomProgress().target)return
+    if(!active||interaction||(scene.dataset.backyardDialogue==='true'||scene.dataset.cupcakeMissionActive==='true')||roomProgress().count>=roomProgress().target)return
     if((event.target as Element).closest('button,.hunt-dial'))return
     const point={x:event.clientX,y:event.clientY},now=performance.now();if(state==='off'){aim=goal=point;cursor.hidden=false;cursor.style.transform=`translate(${point.x}px,${point.y}px)`}
     const hit=[...ghosts].reverse().find(g=>g.caught===null&&g.lifecycle!=='capturing'&&now-g.born>=g.duration&&alpha&&opaqueAt(point,poseAt(g,now),alpha,image.naturalWidth,image.naturalHeight))
@@ -282,5 +284,5 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   },{signal:events.signal})
   window.addEventListener('pagehide',deactivate,{signal:events.signal})
   window.addEventListener('pageshow',event=>{if(event.persisted&&hasRoomGhosts(scene.dataset.locationId)&&!scene.closest('[hidden]')&&!scene.querySelector<HTMLElement>('.hunt-hud')?.inert)activate()},{signal:events.signal})
-  return {activate,deactivate,pause,resume,trackingStatus:()=>({state,message:statusMessage}),toggleTracking(){if(state==='off'){void startTracking()}else{stopTracking();say('핸드트래킹을 종료했어요. 손 아이콘을 눌러 다시 켤 수 있어요.')}},dispose(){disposed=true;deactivate();weaponView.dispose();events.abort();layer.remove();video.remove();cursor.remove()}}
+  return {activate,deactivate,pause,resume,beginInteraction(callback:(point:Point|null)=>void){if(interaction){interaction=callback;return}pause(true);interaction=callback;active=true;layer.hidden=true;weaponView.setVisible(false);lastTick=performance.now();cancelAnimationFrame(animationFrame);animationFrame=state==='running'?requestAnimationFrame(tick):0},endInteraction(){if(interaction){interaction(null);interaction=undefined;active=false;cancelAnimationFrame(animationFrame);animationFrame=0}stopTracking()},startInteractionTracking(){if(interaction)void startTracking()},trackingStatus:()=>({state,message:statusMessage}),toggleTracking(){if(state==='off'){void startTracking()}else{stopTracking();say('핸드트래킹을 종료했어요. 손 아이콘을 눌러 다시 켤 수 있어요.')}},dispose(){disposed=true;deactivate();weaponView.dispose();events.abort();layer.remove();video.remove();cursor.remove()}}
 }

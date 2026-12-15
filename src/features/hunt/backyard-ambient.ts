@@ -15,15 +15,15 @@ export function mountBackyardAmbient(scene:HTMLElement){
  function fog(){
   // Smooth periodic motion, rather than a translated tile that jumps back.
   for(let layer=0;layer<3;layer++){
-   const phase=clock*Math.PI*2/(17+layer*3.4),y=900+layer*235
+   const phase=clock*Math.PI*2/(8+layer*2.4),y=900+layer*235
    for(let i=0;i<6;i++){
-    const x=130+i*520+Math.sin(phase+i*1.7)*150
+    const x=130+i*520+Math.sin(phase+i*1.7)*280+Math.sin(phase*1.6+i)*35
     const cy=y+Math.sin(phase*.79+i*2.1)*30
-    const width=420+layer*130+Math.sin(phase+i)*55,height=48+layer*27+Math.sin(phase*.93+i)*12
+    const width=370+layer*125+Math.sin(phase+i)*85,height=55+layer*28+Math.sin(phase*.93+i)*18
     ctx.save();ctx.translate(x,cy);ctx.scale(width,height)
     const cloud=ctx.createRadialGradient(0,0,.02,0,0,1)
-    const alpha=(.019+layer*.004)*( .85+Math.sin(phase+i*.8)*.15)
-    cloud.addColorStop(0,`rgba(148,174,187,${alpha})`);cloud.addColorStop(.45,`rgba(133,159,176,${alpha*.66})`);cloud.addColorStop(1,'rgba(126,151,171,0)')
+    const alpha=(.085+layer*.018)*( .8+Math.sin(phase+i*.8)*.2)
+    cloud.addColorStop(0,`rgba(170,193,207,${alpha})`);cloud.addColorStop(.45,`rgba(145,173,192,${alpha*.66})`);cloud.addColorStop(1,'rgba(126,151,171,0)')
     ctx.fillStyle=cloud;ctx.fillRect(-1,-1,2,2);ctx.restore()
    }
   }

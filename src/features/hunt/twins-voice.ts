@@ -30,6 +30,7 @@ export function createTwinsVoice(signal:AbortSignal){
    osc.start(at);osc.stop(at+duration+.004)
   }catch{/* Audio unavailability must never interrupt dialogue. */}
  }
+ effectAudio.onDialogueStop(stop,signal)
  effectAudio.subscribe(()=>{if(effectAudio.muted)stop()},signal)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()},{signal})
  window.addEventListener('pagehide',stop,{signal})

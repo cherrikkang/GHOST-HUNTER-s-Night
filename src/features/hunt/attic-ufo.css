@@ -1,0 +1,3 @@
+.attic-ufo{position:absolute;top:0;left:0;width:2880px;height:1800px;z-index:1;transform-origin:0 0;pointer-events:none;user-select:none}
+.attic-ufo[hidden]{display:none!important}
+.attic-ufo-surface{position:absolute;left:650px;top:240px;width:340px;height:300px;pointer-events:none}

@@ -1,0 +1,19 @@
+.attic-lava {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.attic-lava[hidden] { display: none !important; }
+.attic-lava * { pointer-events: none; }
+.attic-lava-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2880px;
+  height: 1800px;
+  max-width: none;
+  transform-origin: 0 0;
+}

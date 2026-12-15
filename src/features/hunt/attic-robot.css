@@ -3,3 +3,5 @@
 .attic-robot *{pointer-events:none!important}
 .attic-robot-world{position:absolute;top:0;left:0;width:2880px;height:1800px;max-width:none;transform-origin:0 0;overflow:visible}
 .robot-laser-halo,.robot-laser-core{stroke-linecap:round}
+.robot-scan-mute{position:absolute;z-index:5;bottom:12px;left:50%;transform:translateX(-50%);border:1px solid #88b958;background:#0c1b12bd;color:#c9e4b0;padding:5px 10px;font-size:12px;cursor:pointer}
+.robot-scan-mute[hidden]{display:none}

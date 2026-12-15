@@ -56,8 +56,11 @@ export class AtticRobotMotion{
   // the same foot-anchored scale, bounce and rotation as the single PNG.
   const lx=(109/186-.5)*width,ly=(39/202-1)*height
   const emitter={x:this.point.x+lx*Math.cos(a)-ly*Math.sin(a),y:this.point.y+bounce+lx*Math.sin(a)+ly*Math.cos(a)}
-  const scan=this.moving?{x:this.direction.x*135,y:this.direction.y*80+35}:{x:Math.sin(this.clock*1.15)*155,y:62+Math.cos(this.clock*.9)*28}
-  const target=floorRay(this.point,{x:this.point.x+scan.x,y:this.point.y+scan.y})
-  return{width,height,bounce,angle,scale,emitter,target}
+  // A 250 ms emitter preglow precedes one 1.8 s left-to-right sweep.
+  const cycle=3.3,phase=this.clock%cycle,sweep=Math.max(0,Math.min(1,(phase-.25)/1.8))
+  const strength=phase<.25?0:phase<.4?(phase-.25)/.15:phase<1.85?1:phase<2.05?(2.05-phase)/.2:0
+  const preglow=phase<.25?Math.sin(phase/.25*Math.PI)*.55:strength*.3
+  const target=floorRay(this.point,{x:this.point.x-115+230*sweep,y:this.point.y+65})
+  return{width,height,bounce,angle,scale,emitter,target,strength,preglow,scanId:Math.floor(this.clock/cycle),scanRemaining:Math.max(0,2.05-phase)}
  }
 }

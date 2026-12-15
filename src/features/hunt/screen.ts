@@ -1,3 +1,4 @@
+import { mountAtticRobot } from './attic-robot'
 import { mountSideDial } from './side-dial'
 import { mountMyRoomAmbient } from './my-room-ambient'
 import { mountRhythm } from './rhythm'
@@ -35,6 +36,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   const scene = host.querySelector<HTMLElement>('.hunt')!
   const hud = host.querySelector<HTMLElement>('.hunt-hud')!
   const ambient = mountMyRoomAmbient(scene)
+  const atticRobot = mountAtticRobot(scene)
   const capture = mountMyRoomCapture(scene)
   const dial = mountSideDial(hud, action => {
     if (!ready || suspended || scene.dataset.transitioning === 'true') return
@@ -95,6 +97,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     capture.deactivate()
     disco.deactivate()
     ambient.deactivate()
+    atticRobot.deactivate()
     dial.setEnabled(false)
     scene.dataset.transitioning = 'true'
     try {
@@ -154,6 +157,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       if (ready && hasRoomGhosts(next.id)) capture.activate()
       if (ready && next.id === 'living-room') disco.activate()
       if (ready && next.id === 'my-room') ambient.activate()
+      if (ready && next.id === 'attic') atticRobot.activate()
       host.dispatchEvent(new CustomEvent('hunt:locationchange', { detail: { locationId: next.id, name: next.name } }))
     } finally {
       if (!disposed && epoch === navigationEpoch) {
@@ -162,6 +166,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
         if (ready && !suspended && hasRoomGhosts(location.id)) capture.activate()
         if (ready && !suspended && location.id === 'living-room') disco.activate()
         if (ready && !suspended && location.id === 'my-room') ambient.activate()
+        if (ready && !suspended && location.id === 'attic') atticRobot.activate()
       }
     }
   }
@@ -182,6 +187,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     if (hasRoomGhosts(location.id)) capture.activate()
     if (location.id === 'living-room') disco.activate()
     if (location.id === 'my-room') ambient.activate()
+    if (location.id === 'attic') atticRobot.activate()
     clearTimeout(revealTimer)
     hud.inert = false
     hud.removeAttribute('aria-hidden')
@@ -204,6 +210,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     capture.deactivate()
     disco.deactivate()
     ambient.deactivate()
+    atticRobot.deactivate()
     options.onAction?.(detail)
     host.dispatchEvent(new CustomEvent<HuntActionDetail>('hunt:action', { detail }))
     if (detail.action === 'previous' || detail.action === 'next') {
@@ -222,6 +229,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       if (preserveCamera) capture.pause(true); else capture.deactivate()
       disco.deactivate()
       ambient.deactivate()
+      atticRobot.deactivate()
       // Freeze the last displayed location when opening a detail screen, even
       // if rapid arrow inputs have left a transition or queued moves pending.
       suspended = true
@@ -243,6 +251,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       dial.setEnabled(true)
       if (location.id === 'living-room') disco.activate()
       if (location.id === 'my-room') ambient.activate()
+      if (location.id === 'attic') atticRobot.activate()
       hud.inert = false
       hud.removeAttribute('aria-hidden')
       buttons.forEach(button => { button.disabled = false })
@@ -277,6 +286,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       rhythm.dispose()
       disco.dispose()
       ambient.dispose()
+      atticRobot.dispose()
       controller.abort()
       buttonSizes.disconnect()
       clearTimeout(revealTimer)

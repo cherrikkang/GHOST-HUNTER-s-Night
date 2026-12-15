@@ -1,0 +1,5 @@
+.attic-robot{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none!important;user-select:none}
+.attic-robot[hidden]{display:none!important}
+.attic-robot *{pointer-events:none!important}
+.attic-robot-world{position:absolute;top:0;left:0;width:2880px;height:1800px;max-width:none;transform-origin:0 0;overflow:visible}
+.robot-laser-halo,.robot-laser-core{stroke-linecap:round}

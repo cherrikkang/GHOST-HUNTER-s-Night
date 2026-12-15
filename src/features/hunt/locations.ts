@@ -21,7 +21,7 @@ export const huntLocations: readonly HuntLocation[] = [
     label: { src: '/hunt/living-room-label.png', width: 267, height: 122 },
   },
   {
-    id: 'attic', name: 'Attic', background: '/hunt/attic.png',
+    id: 'attic', name: 'Attic', background: '/hunt/attic-clean.png',
     label: { src: '/hunt/attic-label.png', width: 246, height: 122 },
   },
   {

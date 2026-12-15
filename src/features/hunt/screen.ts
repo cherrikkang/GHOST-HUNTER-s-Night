@@ -1,3 +1,4 @@
+import { createRoomMusic } from './room-music'
 import { mountCupcakeMission } from './cupcake-mission'
 import { mountBackyardTwins } from './backyard-twins'
 import { mountBackyardAmbient } from './backyard-ambient'
@@ -40,13 +41,14 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     </main>`
   const scene = host.querySelector<HTMLElement>('.hunt')!
   const hud = host.querySelector<HTMLElement>('.hunt-hud')!
+  const roomMusic=createRoomMusic(scene,controller.signal)
   const ambient = mountMyRoomAmbient(scene)
   const atticRobot = mountAtticRobot(scene)
   const atticLava = mountAtticLava(scene)
   const atticUfo = mountAtticUfo(scene)
   const backyardAmbient = mountBackyardAmbient(scene)
   const capture = mountMyRoomCapture(scene)
-  const backyardTwins = mountBackyardTwins(scene,talking=>{if(talking)capture.pause(true);else if(!suspended&&ready&&scene.dataset.locationId==='backyard')capture.resume()})
+  const backyardTwins = mountBackyardTwins(scene,talking=>{roomMusic.setDialogue(talking);if(talking)capture.pause(true);else if(!suspended&&ready&&scene.dataset.locationId==='backyard')capture.resume()})
   const cupcake = mountCupcakeMission(scene,capture,busy=>{if(busy)capture.pause(true);else if(!suspended&&ready&&scene.dataset.locationId==='backyard')capture.resume()})
   scene.addEventListener('backyard:twins-complete',event=>cupcake.start((event as CustomEvent).detail?.source),{signal:controller.signal})
   const dial = mountSideDial(hud, action => {
@@ -59,7 +61,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   dial.tracking(capture.trackingStatus())
   dial.setEnabled(false)
   const disco = mountLivingRoomDisco(scene,()=>{void rhythm.open()})
-  const rhythm = mountRhythm(scene,active=>{hud.inert=active;dial.setEnabled(!active);disco.game(active);if(active)capture.pause();else capture.resume()},()=>{if(captureDisco()){disco.refresh();scene.dispatchEvent(new CustomEvent('capture:success'))}})
+  const rhythm = mountRhythm(scene,active=>{roomMusic.setGame(active);hud.inert=active;dial.setEnabled(!active);disco.game(active);if(active)capture.pause();else capture.resume()},()=>{if(captureDisco()){disco.refresh();scene.dispatchEvent(new CustomEvent('capture:success'))}})
   scene.addEventListener('capture:success',()=>{scene.querySelector('output')!.textContent=`${getCaptureProgress(scene.dataset.locationId).count}/10`},{signal:controller.signal})
   const backgrounds = [...host.querySelectorAll<HTMLImageElement>('.hunt-background')]
   const labels = [...host.querySelectorAll<HTMLImageElement>('.hunt-location-image')]
@@ -167,6 +169,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       activeLayer = incoming
       location = next
       scene.dataset.locationId = next.id
+      roomMusic.setDialogue(false);roomMusic.setRoom(ready?next.id:'')
       scene.querySelector('output')!.textContent=`${getCaptureProgress(next.id).count}/10`
       scene.querySelector('output')!.setAttribute('aria-label',`${next.name} 유령 포획 수`)
       scene.setAttribute('aria-label', `유령 사냥 — ${next.name}`)
@@ -207,6 +210,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   const enable = () => {
     if (disposed || ready) return
     ready = true
+    roomMusic.setRoom(location.id)
     dial.setEnabled(true)
     if (hasRoomGhosts(location.id)) capture.activate()
     if (location.id === 'living-room') disco.activate()
@@ -258,6 +262,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
 
   return {
     suspend(preserveCamera = false) {
+      roomMusic.setDialogue(false);roomMusic.setRoom('')
       dial.setEnabled(false)
       if (preserveCamera) capture.pause(true); else capture.deactivate()
       disco.deactivate()
@@ -285,6 +290,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     resume(focusAction: 'id' | 'weapon' | 'detector' | 'todo' = 'todo') {
       if (disposed) return
       suspended = false
+      roomMusic.setRoom(location.id)
       if (hasRoomGhosts(location.id)) capture.resume()
       dial.setEnabled(true)
       if (location.id === 'living-room') disco.activate()

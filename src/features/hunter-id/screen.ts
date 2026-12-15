@@ -1,3 +1,4 @@
+import { createIdEntranceSound } from './entrance-sound'
 import './style.css'
 
 type Options = { onBeforeClose: () => void; onClosed: () => void }
@@ -5,6 +6,7 @@ type Draft = { name: string; birth: string; codename: string; fear: string; phot
 /** Keep this page's draft in memory: menu visits preserve it; reload starts fresh. */
 export function mountHunterId(host: HTMLElement, options: Options) {
   const abort = new AbortController()
+  const entranceSound=createIdEntranceSound(abort.signal)
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const draft: Draft = { name: '', birth: '', codename: '', fear: '', photo: '', issued: false }
   // Remove only the previous version's persisted ID data; other game state stays intact.
@@ -126,7 +128,7 @@ export function mountHunterId(host: HTMLElement, options: Options) {
   }
   back.addEventListener('click',async event=>{
     event.stopPropagation();if(state!=='open'||spinning)return
-    state='closing';sync();scene.inert=true;options.onBeforeClose();await fade(1,0)
+    entranceSound.stop();state='closing';sync();scene.inert=true;options.onBeforeClose();await fade(1,0)
     if(disposed)return
     host.hidden=true;state='closed';scene.dataset.state=state;sync();options.onClosed()
   },{signal:abort.signal})
@@ -143,6 +145,7 @@ export function mountHunterId(host: HTMLElement, options: Options) {
   return {
     async open(){
       if(disposed||state!=='closed')return
+      if(!draft.issued)entranceSound.play()
       state='opening';scene.dataset.state=state;scene.inert=true;sync();const token=++epoch
       try{
         await Promise.all([document.fonts.load('16px \"Akron Sans NBP\"'), ...[...host.querySelectorAll<HTMLImageElement>('img[src]')].map(image=>image.decode())])
@@ -164,7 +167,7 @@ export function mountHunterId(host: HTMLElement, options: Options) {
         await entrance
         if(disposed||token!==epoch)return
         state='open';scene.dataset.state=state;scene.inert=false;sync();back.focus({preventScroll:true})
-      }catch(error){state='closed';host.hidden=true;sync();throw error}
+      }catch(error){entranceSound.stop();state='closed';host.hidden=true;sync();throw error}
     },
     dispose(){disposed=true;epoch++;photoEpoch++;clearTimeout(delayTimer);clearTimeout(focusTimer);releaseDelay?.();fadeAnimation?.cancel();slide?.cancel();spin?.cancel();abort.abort();size.disconnect();host.replaceChildren()},
   }

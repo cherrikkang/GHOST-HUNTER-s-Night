@@ -241,7 +241,9 @@ body { min-width: 0; }
 }
 .hunt-logo {
   position: absolute;
-  left: 3.1%;
+  /* Mirror the detector's center (85% + 12.05% / 2), keeping the
+     wider logo inside the viewport when the composition fills the screen. */
+  left: max(calc((100% - 100vw) / 2 + 16px), -1.125%);
   top: 4.8%;
   width: 20.2%;
   height: auto;

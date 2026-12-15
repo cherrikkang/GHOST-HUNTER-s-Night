@@ -28,7 +28,7 @@ export function mountBackyardTwins(scene:HTMLElement,onTalking:(talking:boolean)
   activate(){
    if(active||disposed||scene.dataset.locationId!=='backyard')return
    active=true;root.hidden=false;const token=++epoch
-   if(!seen){seen=true;arrived=false;status();arrival=position.animate([{left:'65%',top:'35%',width:'10%',opacity:.4},{left:'50%',top:'54%',width:matchMedia('(max-aspect-ratio: 4/5)').matches?'75%':'34%',opacity:.95}],{duration:reduced.matches?0:2800,easing:'cubic-bezier(.25,.1,.25,1)'})
+   if(!seen){seen=true;arrived=false;status();arrival=position.animate([{left:'65%',top:'35%',width:'10%',opacity:.4},{left:'50%',top:matchMedia('(max-aspect-ratio: 4/5)').matches?'44%':'45%',width:matchMedia('(max-aspect-ratio: 4/5)').matches?'75%':'34%',opacity:.95}],{duration:reduced.matches?0:2800,easing:'cubic-bezier(.25,.1,.25,1)'})
     void arrival.finished.then(()=>{if(!active||disposed||token!==epoch)return;arrived=true;character.disabled=false;hint.hidden=false;status()}).catch(()=>{})
    }else{arrived=true;character.disabled=complete;hint.hidden=talking||complete;dialogue.hidden=!talking;if(talking){onTalking(true);render();type()}status()}
   },

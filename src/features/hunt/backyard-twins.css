@@ -1,16 +1,16 @@
 .backyard-twins{position:absolute;inset:0;z-index:3;pointer-events:none}
 .backyard-twins[hidden],.backyard-twins [hidden]{display:none!important}
 .twins-stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,160vh);aspect-ratio:8/5}
-.twins-position{position:absolute;left:50%;top:54%;width:34%;transform:translate(-50%,-50%);opacity:.95}
+.twins-position{position:absolute;left:50%;top:45%;width:34%;transform:translate(-50%,-50%);opacity:.95}
 .twins-float{animation:twins-float 3s ease-in-out infinite}
 .twins-character{position:relative;display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;pointer-events:auto}
 .twins-character:disabled{cursor:default}.twins-character:focus-visible{outline:2px solid #d6ffae;outline-offset:5px}
 .twins-art{display:block;width:100%;height:auto;filter:drop-shadow(0 0 4px #d3ffdf80)}
 .twins-click{position:absolute;left:44%;top:-12%;width:13%;height:auto;animation:twins-hint 1.8s ease-in-out infinite}
-.twins-dialogue{position:absolute;left:50%;top:72%;transform:translateX(-50%);width:64%;padding:0 0 24px;border:0;background:transparent;color:#f5ff21;text-shadow:2px 3px 2px #080c09,0 0 4px #111;font:700 clamp(16px,2.1vw,40px)/1.35 Georgia,serif;text-align:center;cursor:pointer;pointer-events:auto}
+.twins-dialogue{position:absolute;left:50%;top:63%;transform:translateX(-50%);width:78%;padding:0 0 24px;border:0;background:transparent;color:#f5ff21;text-shadow:2px 3px 2px #080c09,0 0 4px #111;font:400 clamp(16px,1.45vw,30px)/1.3 "duality",Georgia,serif;text-align:center;cursor:pointer;pointer-events:auto}
 .twins-reserve{display:block;visibility:hidden}.twins-words{position:absolute;inset:0 0 auto;white-space:pre-wrap;overflow-wrap:break-word}.twins-next{position:absolute;left:48%;bottom:0;font-size:14px}
 .twins-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @keyframes twins-float{0%,100%{transform:translateY(7px)}50%{transform:translateY(-7px)}}
 @keyframes twins-hint{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
-@media(max-aspect-ratio:4/5){.twins-stage{width:100%;height:100%;aspect-ratio:auto}.twins-position{width:75%}.twins-dialogue{top:68%;width:88%;font-size:clamp(17px,4.8vw,25px)}}
+@media(max-aspect-ratio:4/5){.twins-stage{width:100%;height:100%;aspect-ratio:auto}.twins-position{width:75%;top:44%}.twins-dialogue{top:60%;width:90%;font-size:clamp(16px,4.2vw,22px)}}
 @media(prefers-reduced-motion:reduce){.twins-float,.twins-click{animation:none}}

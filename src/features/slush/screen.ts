@@ -1,3 +1,4 @@
+import { createSlushSound } from './sound'
 import './style.css'
 import { SlushPouch } from './pouch'
 import { mountSlushCamera } from './camera'
@@ -13,6 +14,7 @@ function savedAmount(){try{
 
 export function mountSlush(host:HTMLElement,options:Options){
   const events=new AbortController()
+  const sound=createSlushSound(events.signal)
   host.innerHTML=`<section class="slush-detail" role="dialog" aria-modal="true" aria-label="슬러시 마시기" data-state="closed">
     <img class="slush-background" src="/todo/background.png" alt="" draggable="false">
     <div class="slush-composition">
@@ -44,7 +46,7 @@ export function mountSlush(host:HTMLElement,options:Options){
   let state:'closed'|'opening'|'open'|'closing'='closed',disposed=false,opening:Promise<void>|undefined,fadeAnimation:Animation|undefined
   let raf=0,lastTick=0,feedback:Animation|undefined
   const say=(text:string)=>{if(status.textContent!==text)status.textContent=text}
-  const camera=mountSlushCamera(scene,{onSip:()=>drink(),onStatus:say})
+  const camera=mountSlushCamera(scene,{onSip:()=>drink(),onStatus:say,onFinale:()=>sound.ring(),onFinaleEnd:()=>sound.stopRing()})
   const updateUI=()=>{
     scene.dataset.drinks=String(drinks);scene.dataset.remaining=String(5-drinks)
     progress.textContent=`${(5-drinks)*20}% 남음 · ${drinks}/5모금`
@@ -55,6 +57,7 @@ export function mountSlush(host:HTMLElement,options:Options){
   }
   function drink(){
     if(state!=='open'||drinks>=5||!pouch.canDrain)return
+    sound.gulp()
     drinks++;try{sessionStorage.setItem(KEY,String(drinks))}catch{/* In-memory state remains available. */}
     updateUI()
     feedback?.cancel();feedback=scene.querySelector<HTMLElement>('.slush-pouch-feedback')!.animate([{transform:'translateY(0)'},{transform:'translateY(-5px)'},{transform:'translateY(3px)'},{transform:'translateY(0)'}],{duration:260,easing:'ease-out'})
@@ -65,7 +68,7 @@ export function mountSlush(host:HTMLElement,options:Options){
   retry.addEventListener('click',event=>{
     event.stopPropagation()
     if(disposed||state!=='open')return
-    drinks=0;remaining=1;feedback?.cancel();camera.reset()
+    sound.stop();drinks=0;remaining=1;feedback?.cancel();camera.reset()
     try{sessionStorage.setItem(KEY,'0')}catch{/* A retry still works without storage. */}
     pouch.draw(1);wakeDraw()
     updateUI();say('다시 가득 채웠어요! 입을 열었다 닫아 마셔보세요.')
@@ -89,10 +92,12 @@ export function mountSlush(host:HTMLElement,options:Options){
   }
   async function close(){
     if(state!=='open')return
-    state='closing';scene.dataset.state=state;scene.inert=true;back.disabled=retry.disabled=true;feedback?.cancel();camera.close();options.onBeforeClose()
+    sound.stop();state='closing';scene.dataset.state=state;scene.inert=true;back.disabled=retry.disabled=true;feedback?.cancel();camera.close();options.onBeforeClose()
     await fade(1,0);if(disposed)return
     state='closed';scene.dataset.state=state;host.hidden=true;cancelAnimationFrame(raf);options.onClosed(drinks===5)
   }
+  scene.addEventListener('pointerdown',()=>{if(state==='open')sound.unlock()},{signal:events.signal,capture:true})
+  scene.addEventListener('keydown',()=>{if(state==='open')sound.unlock()},{signal:events.signal,capture:true})
   back.addEventListener('click',event=>{event.stopPropagation();void close()},{signal:events.signal})
   scene.addEventListener('keydown',event=>{
     if(event.key!=='Tab'||state!=='open')return

@@ -1,7 +1,7 @@
 import SlushVisionWorker from './vision.worker?worker'
 import { MouthCycle } from './gestures'
 import { RainbowSilhouette } from './rainbow'
-type Options={onSip:()=>void;onStatus:(message:string)=>void}
+type Options={onSip:()=>void;onStatus:(message:string)=>void;onFinale?:()=>void;onFinaleEnd?:()=>void}
 
 /** One stream, one worker, at most one in-flight frame; skip busy frames and capture the newest video frame. */
 export function mountSlushCamera(scene:HTMLElement,options:Options){
@@ -25,7 +25,7 @@ export function mountSlushCamera(scene:HTMLElement,options:Options){
   recalibrate.disabled=state!=='running'||!canDrink
   window.dataset.live=String(!!stream);placeholder.hidden=!!stream
  }
- function clearFinale(){finaleStart=null;hasMask=false;rainbow.reset();canvas.hidden=true;window.classList.remove('is-charged');scene.dataset.finale='false'}
+ function clearFinale(){options.onFinaleEnd?.();finaleStart=null;hasMask=false;rainbow.reset();canvas.hidden=true;window.classList.remove('is-charged');scene.dataset.finale='false'}
  function stop(message='카메라를 껐어요. 다시 시작해주세요.'){
   session++;epoch++;clearTimeout(timeout);cancelAnimationFrame(frame);frame=0
   worker?.terminate();worker=undefined;stream?.getTracks().forEach(track=>track.stop());stream=undefined
@@ -66,7 +66,7 @@ export function mountSlushCamera(scene:HTMLElement,options:Options){
      const now=performance.now();lastResult=now
      scene.dataset.inferenceMs=String(Math.round(data.elapsed))
      scene.dataset.frameAgeMs=String(Math.round(now-data.timestamp))
-     if(data.mask){rainbow.accept(data.mask,data.width,data.height);hasMask=true}
+     if(data.mask){if(finaleStart!==null&&!hasMask)options.onFinale?.();rainbow.accept(data.mask,data.width,data.height);hasMask=true}
      if(finaleStart!==null||!canDrink)return
      if(now-data.timestamp>250){mouth.lost();say('인식이 느려요. 조명을 밝게 하거나 카메라를 다시 시작해주세요.');return}
      if(mode==='mouth'){

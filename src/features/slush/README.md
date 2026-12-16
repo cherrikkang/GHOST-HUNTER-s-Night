@@ -43,3 +43,9 @@ The real Face and Image Segmenter models were previously checked with a known
 portrait. Actual webcam latency and live speech/lighting behavior remain untested.
 
 Bundled model attribution: `public/slush/vision/NOTICE.txt`.
+
+## 마시기·무지개 효과음
+
+`./sound.ts`에서 별도 음원 없이 오리지널 Web Audio 효과음을 합성한다. 실제 `drink()`가 승인되어 20% 감소할 때만 짧은 꿀꺽 소리를 한 번 재생한다. 5회 이후 추가 인식은 무음이다. 무지개 효과음은 완료 시점의 카메라가 첫 사람 마스크를 반환할 때 시작하며, 약 3초 동안 부드러운 사인파 배음과 음높이 떨림으로 머리가 띵한 느낌을 표현한다. 카메라·마스크가 없으면 무지개 소리도 재생하지 않는다. 첫 사용자 입력 이후에만 활성화하고 기존 effectAudio 음소거를 따른다. Retry/Back/카메라 종료/탭 숨김/화면 폐기에서 남은 소리를 정리한다. 완료 상태로 재진입하는 것만으로 효과음을 다시 내지 않는다.
+
+`node tests/slush-sound-browser.mjs`는 실제 Web Audio를 사용하고 카메라/마스크 콜백을 모의 처리하여 5모금, 완료 1회, 음소거, Retry/Back 정리를 검증한다. `node tests/slush-gestures.mjs`로 기존 입 판정도 확인한다. 실제 웹캠 및 스피커 청취는 미검증이다.

@@ -29,6 +29,7 @@ export async function renderRoomMusic(){
 export function createRoomMusic(scene:HTMLElement,signal:AbortSignal){
  let context:AudioContext|undefined,source:AudioBufferSourceNode|undefined,filter:BiquadFilterNode|undefined,gain:GainNode|undefined,buffer:Promise<AudioBuffer>|undefined
  let room='',game=false,dialogue=false,disposed=false,beadTimer=0,beadNoise:AudioBuffer|undefined
+ let bedroomBuffer:Promise<AudioBuffer>|undefined,bedroomSource:AudioBufferSourceNode|undefined,bedroomGain:GainNode|undefined,transportStart=0
  const beads=new Set<AudioBufferSourceNode>()
  function stopBeads(){clearTimeout(beadTimer);beadTimer=0;for(const n of beads){try{n.stop()}catch{}n.disconnect()}beads.clear()}
  function scheduleBeads(){
@@ -46,27 +47,41 @@ export function createRoomMusic(scene:HTMLElement,signal:AbortSignal){
    node.connect(band).connect(amp).connect(context.destination);beads.add(node);node.onended=()=>{node.disconnect();band.disconnect();amp.disconnect();beads.delete(node)};node.start(at);node.stop(at+.04)
   }
  }
+ async function prepareBedroom(){
+  if(disposed||!context||bedroomSource)return
+  try{
+   const ctx=context
+   bedroomBuffer??=(async()=>{const response=await fetch('/audio/ghost-disco-through-the-wall.wav');if(!response.ok)throw Error('bedroom audio');return ctx.decodeAudioData(await response.arrayBuffer())})().catch(error=>{bedroomBuffer=undefined;throw error})
+   const decoded=await bedroomBuffer;if(disposed||bedroomSource||!context)return
+   bedroomSource=context.createBufferSource();bedroomGain=context.createGain();bedroomGain.gain.value=0;bedroomSource.buffer=decoded;bedroomSource.loop=true;bedroomSource.connect(bedroomGain).connect(context.destination)
+   // Align the supplied room loop with the existing uninterrupted room transport.
+   bedroomSource.start(0,Math.max(0,context.currentTime-transportStart)%decoded.duration);scene.dataset.bedroomMusicTransport='started';update()
+  }catch{scene.dataset.bedroomMusicTransport='unavailable'}
+ }
  function update(){
   const audible=!game&&!effectAudio.muted&&!document.hidden&&(room==='living-room'||room==='my-room')
-  const level=audible?.12*(room==='my-room'?.2:1)*(dialogue?.25:1):0
-  scene.dataset.roomMusic=audible?room:'silent';scene.dataset.roomMusicLevel=String(level)
+  const level=audible&&room==='living-room'?.12*(dialogue?.25:1):0
+  const bedroomLevel=audible&&room==='my-room'?.04*(dialogue?.25:1):0
+  scene.dataset.roomMusic=audible?room:'silent';scene.dataset.roomMusicLevel=String(room==='my-room'?bedroomLevel:level)
   if(context&&gain&&filter){const at=context.currentTime;gain.gain.cancelScheduledValues(at);gain.gain.setValueAtTime(gain.gain.value,at);gain.gain.linearRampToValueAtTime(level,at+(effectAudio.muted?.06:1));filter.frequency.cancelScheduledValues(at);filter.frequency.setValueAtTime(filter.frequency.value,at);filter.frequency.linearRampToValueAtTime(room==='my-room'?600:4200,at+1)}
+  if(context&&bedroomGain){const at=context.currentTime;bedroomGain.gain.cancelScheduledValues(at);bedroomGain.gain.setValueAtTime(bedroomGain.gain.value,at);bedroomGain.gain.linearRampToValueAtTime(bedroomLevel,at+(effectAudio.muted?.06:1))}
   scheduleBeads()
  }
  async function unlock(){
-  if(disposed||effectAudio.muted||(source&&context?.state==='running'))return
+  if(disposed||effectAudio.muted||(source&&bedroomSource&&context?.state==='running'))return
   try{
    context??=new AudioContext();await context.resume();if(disposed)return
    if(!source){buffer??=renderRoomMusic();const rendered=await buffer;if(disposed||source)return
-    source=context.createBufferSource();filter=context.createBiquadFilter();gain=context.createGain();filter.type='lowpass';filter.Q.value=.4;gain.gain.value=0;source.buffer=rendered;source.loop=true;source.connect(filter).connect(gain).connect(context.destination);source.start();scene.dataset.roomMusicTransport='started'
+    source=context.createBufferSource();filter=context.createBiquadFilter();gain=context.createGain();filter.type='lowpass';filter.Q.value=.4;gain.gain.value=0;source.buffer=rendered;source.loop=true;source.connect(filter).connect(gain).connect(context.destination);transportStart=context.currentTime;source.start(transportStart);scene.dataset.roomMusicTransport='started'
    }
+   void prepareBedroom()
    update()
   }catch{scene.dataset.roomMusic='unavailable'}
  }
  document.addEventListener('pointerdown',unlock,{signal,capture:true});document.addEventListener('keydown',unlock,{signal,capture:true})
  effectAudio.subscribe(update,signal)
  document.addEventListener('visibilitychange',()=>{update();if(document.hidden)void context?.suspend();else if(context)void context.resume().then(update).catch(()=>{})},{signal})
- function dispose(){disposed=true;stopBeads();try{source?.stop()}catch{}source?.disconnect();filter?.disconnect();gain?.disconnect();void context?.close().catch(()=>{});source=undefined;beadNoise=undefined}
+ function dispose(){disposed=true;stopBeads();try{bedroomSource?.stop()}catch{}bedroomSource?.disconnect();bedroomGain?.disconnect();bedroomSource=undefined;bedroomBuffer=undefined;try{source?.stop()}catch{}source?.disconnect();filter?.disconnect();gain?.disconnect();void context?.close().catch(()=>{});source=undefined;beadNoise=undefined}
  window.addEventListener('pagehide',dispose,{signal});signal.addEventListener('abort',dispose,{once:true})
  return{setRoom(id:string){room=id;update()},setGame(active:boolean){game=active;update()},setDialogue(active:boolean){dialogue=active;update()}}
 }

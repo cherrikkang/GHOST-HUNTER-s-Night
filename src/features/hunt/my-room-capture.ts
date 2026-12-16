@@ -1,3 +1,4 @@
+import { createWeaponSounds } from './weapon-sounds'
 import { mountWeaponView } from './weapon-view'
 import './my-room-capture.css'
 import { loadout } from '../../core/loadout'
@@ -8,7 +9,7 @@ import CaptureWorker from './capture.worker?worker'
 import { ghostBounds, mirroredPoint, opaqueAt, overlaps } from './capture-geometry'
 import type { Box, GhostPose, Point } from './capture-geometry'
 
-type Ghost = GhostPose & { node:HTMLDivElement; born:number; phase:number; contact:number; caught:number|null; id:string; lifecycle:'appearing'|'floating'|'capturing'|'captured'|'departing';captureStart?:number;frozen?:GhostPose;lasso?:ReturnType<typeof createYoyoLasso>; shot?:ReturnType<typeof createSlimeShot>;duration:number; expires:number;captureWeapon?:string;impacted?:boolean }
+type Ghost = GhostPose & { node:HTMLDivElement; born:number; phase:number; contact:number; caught:number|null; id:string; lifecycle:'appearing'|'floating'|'capturing'|'captured'|'departing';captureStart?:number;frozen?:GhostPose;lasso?:ReturnType<typeof createYoyoLasso>; shot?:ReturnType<typeof createSlimeShot>;duration:number; expires:number;captureWeapon?:string;impacted?:boolean;throwSounded?:boolean;catchSounded?:boolean }
 
 /** Owned by the room shell. Activation never requests camera permission. */
 export function mountMyRoomCapture(scene:HTMLElement) {
@@ -17,6 +18,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   let equipped=loadout.weapon
   const roomProgress=()=>getCaptureProgress(scene.dataset.locationId)
   const events=new AbortController()
+  const weaponSounds=createWeaponSounds(events.signal)
   const layer=document.createElement('div')
   layer.className='room-capture-layer';layer.setAttribute('aria-hidden','true')
   scene.insertBefore(layer,scene.querySelector('.hunt-hud'))
@@ -166,13 +168,15 @@ export function mountMyRoomCapture(scene:HTMLElement) {
       }
       if(ghost.lifecycle==='capturing'&&ghost.captureWeapon==='hammer'){
         const p=Math.min(1,(now-ghost.captureStart!)/700),sprite=ghost.node.querySelector('img')!
-        if(p>=.46&&!ghost.impacted){ghost.impacted=true;weaponView.impact(ghost.frozen!,ghost.width)}
+        if(p>=.46&&!ghost.impacted){ghost.impacted=true;weaponSounds.play('hammer');weaponView.impact(ghost.frozen!,ghost.width)}
         const shrink=Math.max(0,(p-.46)/.54);sprite.style.transform=`scale(${1-shrink*.95})`;sprite.style.opacity=String(1-shrink);sprite.style.filter=p>=.46?'brightness(1.8)':''
         if(p>=1)finishCapture(ghost,now)
         continue
       }
       if(ghost.lifecycle==='capturing'){
         const progress=Math.min(1,(now-ghost.captureStart!)/1250)
+        if(progress>=.12&&!ghost.throwSounded){ghost.throwSounded=true;weaponSounds.play('throw')}
+        if(progress>=.69&&!ghost.catchSounded){ghost.catchSounded=true;weaponSounds.play('catch')}
         ghost.lasso?.update(progress)
         const shrink=1-Math.max(0,Math.min(1,(progress-.69)/.18))*.97
         const sprite=ghost.node.querySelector('img')!;sprite.style.transform=`scale(${shrink})`;sprite.style.opacity=String(progress>.72?Math.max(0,1-(progress-.72)/.15):1)
@@ -192,6 +196,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     animationFrame=requestAnimationFrame(tick)
   }
   function resetField() {
+    weaponSounds.stop()
     weaponView.reset()
     ghosts.forEach(ghost=>{ghost.shot?.dispose();ghost.lasso?.dispose();ghost.node.remove()});ghosts=[];replacements=[];loseHand()
     if(!active||!alpha||roomProgress().count>=roomProgress().target)return
@@ -199,8 +204,9 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   }
   function pause(keepCamera=false) {
     if(!active||pausedAt!==null)return
+    weaponSounds.stop()
     weaponView.setVisible(false)
-    for(const g of ghosts)if((g.captureWeapon==='hammer'||g.captureWeapon==='yoyo'||g.captureWeapon==='blaster')&&g.lifecycle==='capturing'){g.shot?.dispose();g.shot=undefined;g.lasso?.dispose();g.lasso=undefined;g.lifecycle='floating';g.node.dataset.state='floating';g.frozen=undefined;g.captureWeapon=undefined;g.captureStart=undefined;g.impacted=false;g.node.querySelector('img')!.removeAttribute('style')}
+    for(const g of ghosts)if((g.captureWeapon==='hammer'||g.captureWeapon==='yoyo'||g.captureWeapon==='blaster')&&g.lifecycle==='capturing'){g.shot?.dispose();g.shot=undefined;g.lasso?.dispose();g.lasso=undefined;g.lifecycle='floating';g.node.dataset.state='floating';g.frozen=undefined;g.captureWeapon=undefined;g.captureStart=undefined;g.impacted=false;g.throwSounded=false;g.catchSounded=false;g.node.querySelector('img')!.removeAttribute('style')}
     pausedAt=performance.now();active=false;cancelAnimationFrame(animationFrame);animationFrame=0
     layer.hidden=true;if(!keepCamera||state!=='running')stopTracking();else loseHand()
   }
@@ -213,6 +219,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     replacements.forEach(r=>{r.at+=delta});active=true;layer.hidden=false;lastTick=performance.now();animationFrame=requestAnimationFrame(tick)
   }
   function deactivate() {
+    weaponSounds.stop()
     weaponView.setVisible(false)
     pausedAt=null;layer.hidden=false
 

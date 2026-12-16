@@ -29,6 +29,7 @@ export async function renderRoomMusic(){
 export function createRoomMusic(scene:HTMLElement,signal:AbortSignal){
  let context:AudioContext|undefined,source:AudioBufferSourceNode|undefined,filter:BiquadFilterNode|undefined,gain:GainNode|undefined,buffer:Promise<AudioBuffer>|undefined
  let room='',game=false,dialogue=false,disposed=false,beadTimer=0,beadNoise:AudioBuffer|undefined
+ let yardBuffer:Promise<AudioBuffer>|undefined,yardSource:AudioBufferSourceNode|undefined,yardGain:GainNode|undefined
  const beads=new Set<AudioBufferSourceNode>()
  function stopBeads(){clearTimeout(beadTimer);beadTimer=0;for(const n of beads){try{n.stop()}catch{}n.disconnect()}beads.clear()}
  function scheduleBeads(){
@@ -46,11 +47,27 @@ export function createRoomMusic(scene:HTMLElement,signal:AbortSignal){
    node.connect(band).connect(amp).connect(context.destination);beads.add(node);node.onended=()=>{node.disconnect();band.disconnect();amp.disconnect();beads.delete(node)};node.start(at);node.stop(at+.04)
   }
  }
+ function prepareYard(){
+  if(!context||disposed)return
+  const ctx=context
+  return yardBuffer??=(async()=>{const response=await fetch('/audio/midnight-yard-ghost-hop.wav');if(!response.ok)throw Error('yard audio');return ctx.decodeAudioData(await response.arrayBuffer())})().catch(error=>{yardBuffer=undefined;scene.dataset.backyardMusic='unavailable';throw error})
+ }
+ async function startYard(){
+  if(yardSource||!context||disposed||room!=='backyard')return
+  try{const decoded=await prepareYard();if(!decoded||disposed||yardSource||room!=='backyard'||!context)return
+   yardSource=context.createBufferSource();yardGain=context.createGain();yardGain.gain.value=0;yardSource.buffer=decoded;yardSource.loop=true;yardSource.connect(yardGain).connect(context.destination);yardSource.start();scene.dataset.backyardMusicTransport='started';update()
+  }catch{/* Other room audio and the mission remain available if this file cannot load. */}
+ }
  function update(){
   const audible=!game&&!effectAudio.muted&&!document.hidden&&(room==='living-room'||room==='my-room')
   const level=audible?.12*(room==='my-room'?.2:1)*(dialogue?.25:1):0
   scene.dataset.roomMusic=audible?room:'silent';scene.dataset.roomMusicLevel=String(level)
   if(context&&gain&&filter){const at=context.currentTime;gain.gain.cancelScheduledValues(at);gain.gain.setValueAtTime(gain.gain.value,at);gain.gain.linearRampToValueAtTime(level,at+(effectAudio.muted?.06:1));filter.frequency.cancelScheduledValues(at);filter.frequency.setValueAtTime(filter.frequency.value,at);filter.frequency.linearRampToValueAtTime(room==='my-room'?600:4200,at+1)}
+  const yardAudible=room==='backyard'&&!game&&!effectAudio.muted&&!document.hidden
+  const yardLevel=yardAudible?.10*(dialogue?.25:1):0
+  scene.dataset.backyardMusic=yardAudible?'playing':'silent';scene.dataset.backyardMusicLevel=String(yardLevel)
+  if(yardGain&&context){const at=context.currentTime;yardGain.gain.cancelScheduledValues(at);yardGain.gain.setValueAtTime(yardGain.gain.value,at);yardGain.gain.linearRampToValueAtTime(yardLevel,at+(effectAudio.muted?.06:1))}
+  if(yardAudible&&!yardSource)void startYard()
   scheduleBeads()
  }
  async function unlock(){
@@ -60,13 +77,14 @@ export function createRoomMusic(scene:HTMLElement,signal:AbortSignal){
    if(!source){buffer??=renderRoomMusic();const rendered=await buffer;if(disposed||source)return
     source=context.createBufferSource();filter=context.createBiquadFilter();gain=context.createGain();filter.type='lowpass';filter.Q.value=.4;gain.gain.value=0;source.buffer=rendered;source.loop=true;source.connect(filter).connect(gain).connect(context.destination);source.start();scene.dataset.roomMusicTransport='started'
    }
+   void prepareYard()?.catch(()=>{})
    update()
   }catch{scene.dataset.roomMusic='unavailable'}
  }
  document.addEventListener('pointerdown',unlock,{signal,capture:true});document.addEventListener('keydown',unlock,{signal,capture:true})
  effectAudio.subscribe(update,signal)
  document.addEventListener('visibilitychange',()=>{update();if(document.hidden)void context?.suspend();else if(context)void context.resume().then(update).catch(()=>{})},{signal})
- function dispose(){disposed=true;stopBeads();try{source?.stop()}catch{}source?.disconnect();filter?.disconnect();gain?.disconnect();void context?.close().catch(()=>{});source=undefined;beadNoise=undefined}
+ function dispose(){disposed=true;stopBeads();try{yardSource?.stop()}catch{}yardSource?.disconnect();yardGain?.disconnect();yardSource=undefined;yardBuffer=undefined;try{source?.stop()}catch{}source?.disconnect();filter?.disconnect();gain?.disconnect();void context?.close().catch(()=>{});source=undefined;beadNoise=undefined}
  window.addEventListener('pagehide',dispose,{signal});signal.addEventListener('abort',dispose,{once:true})
  return{setRoom(id:string){room=id;update()},setGame(active:boolean){game=active;update()},setDialogue(active:boolean){dialogue=active;update()}}
 }

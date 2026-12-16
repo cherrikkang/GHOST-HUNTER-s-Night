@@ -30,6 +30,7 @@ export function createRoomMusic(scene:HTMLElement,signal:AbortSignal){
  let context:AudioContext|undefined,source:AudioBufferSourceNode|undefined,filter:BiquadFilterNode|undefined,gain:GainNode|undefined,buffer:Promise<AudioBuffer>|undefined
  let room='',game=false,dialogue=false,disposed=false,beadTimer=0,beadNoise:AudioBuffer|undefined
  let bedroomBuffer:Promise<AudioBuffer>|undefined,bedroomSource:AudioBufferSourceNode|undefined,bedroomGain:GainNode|undefined,transportStart=0
+ let atticBuffer:Promise<AudioBuffer>|undefined,atticSource:AudioBufferSourceNode|undefined,atticGain:GainNode|undefined
  const beads=new Set<AudioBufferSourceNode>()
  function stopBeads(){clearTimeout(beadTimer);beadTimer=0;for(const n of beads){try{n.stop()}catch{}n.disconnect()}beads.clear()}
  function scheduleBeads(){
@@ -58,30 +59,43 @@ export function createRoomMusic(scene:HTMLElement,signal:AbortSignal){
    bedroomSource.start(0,Math.max(0,context.currentTime-transportStart)%decoded.duration);scene.dataset.bedroomMusicTransport='started';update()
   }catch{scene.dataset.bedroomMusicTransport='unavailable'}
  }
+ async function prepareAttic(){
+  if(disposed||!context||atticSource)return
+  try{
+   const ctx=context
+   atticBuffer??=(async()=>{const response=await fetch('/audio/secret-attic-lamp-on.wav');if(!response.ok)throw Error('attic audio');return ctx.decodeAudioData(await response.arrayBuffer())})().catch(error=>{atticBuffer=undefined;throw error})
+   const decoded=await atticBuffer;if(disposed||atticSource||!context)return
+   atticSource=context.createBufferSource();atticGain=context.createGain();atticGain.gain.value=0;atticSource.buffer=decoded;atticSource.loop=true;atticSource.connect(atticGain).connect(context.destination)
+   // Align the supplied room loop with the existing uninterrupted room transport.
+   atticSource.start(0,Math.max(0,context.currentTime-transportStart)%decoded.duration);scene.dataset.atticMusicTransport='started';update()
+  }catch{scene.dataset.atticMusicTransport='unavailable'}
+ }
  function update(){
-  const audible=!game&&!effectAudio.muted&&!document.hidden&&(room==='living-room'||room==='my-room')
+  const audible=!game&&!effectAudio.muted&&!document.hidden&&(room==='living-room'||room==='my-room'||room==='attic')
   const level=audible&&room==='living-room'?.12*(dialogue?.25:1):0
-  const bedroomLevel=audible&&room==='my-room'?.04*(dialogue?.25:1):0
-  scene.dataset.roomMusic=audible?room:'silent';scene.dataset.roomMusicLevel=String(room==='my-room'?bedroomLevel:level)
+  const bedroomLevel=audible&&room==='my-room'?.08*(dialogue?.25:1):0
+  const atticLevel=audible&&room==='attic'?.04*(dialogue?.25:1):0
+  scene.dataset.roomMusic=audible?room:'silent';scene.dataset.roomMusicLevel=String(room==='my-room'?bedroomLevel:room==='attic'?atticLevel:level)
   if(context&&gain&&filter){const at=context.currentTime;gain.gain.cancelScheduledValues(at);gain.gain.setValueAtTime(gain.gain.value,at);gain.gain.linearRampToValueAtTime(level,at+(effectAudio.muted?.06:1));filter.frequency.cancelScheduledValues(at);filter.frequency.setValueAtTime(filter.frequency.value,at);filter.frequency.linearRampToValueAtTime(room==='my-room'?600:4200,at+1)}
   if(context&&bedroomGain){const at=context.currentTime;bedroomGain.gain.cancelScheduledValues(at);bedroomGain.gain.setValueAtTime(bedroomGain.gain.value,at);bedroomGain.gain.linearRampToValueAtTime(bedroomLevel,at+(effectAudio.muted?.06:1))}
+  if(context&&atticGain){const at=context.currentTime;atticGain.gain.cancelScheduledValues(at);atticGain.gain.setValueAtTime(atticGain.gain.value,at);atticGain.gain.linearRampToValueAtTime(atticLevel,at+(effectAudio.muted?.06:1))}
   scheduleBeads()
  }
  async function unlock(){
-  if(disposed||effectAudio.muted||(source&&bedroomSource&&context?.state==='running'))return
+  if(disposed||effectAudio.muted||(source&&bedroomSource&&atticSource&&context?.state==='running'))return
   try{
    context??=new AudioContext();await context.resume();if(disposed)return
    if(!source){buffer??=renderRoomMusic();const rendered=await buffer;if(disposed||source)return
     source=context.createBufferSource();filter=context.createBiquadFilter();gain=context.createGain();filter.type='lowpass';filter.Q.value=.4;gain.gain.value=0;source.buffer=rendered;source.loop=true;source.connect(filter).connect(gain).connect(context.destination);transportStart=context.currentTime;source.start(transportStart);scene.dataset.roomMusicTransport='started'
    }
-   void prepareBedroom()
+   void prepareBedroom();void prepareAttic()
    update()
   }catch{scene.dataset.roomMusic='unavailable'}
  }
  document.addEventListener('pointerdown',unlock,{signal,capture:true});document.addEventListener('keydown',unlock,{signal,capture:true})
  effectAudio.subscribe(update,signal)
  document.addEventListener('visibilitychange',()=>{update();if(document.hidden)void context?.suspend();else if(context)void context.resume().then(update).catch(()=>{})},{signal})
- function dispose(){disposed=true;stopBeads();try{bedroomSource?.stop()}catch{}bedroomSource?.disconnect();bedroomGain?.disconnect();bedroomSource=undefined;bedroomBuffer=undefined;try{source?.stop()}catch{}source?.disconnect();filter?.disconnect();gain?.disconnect();void context?.close().catch(()=>{});source=undefined;beadNoise=undefined}
+ function dispose(){disposed=true;stopBeads();try{atticSource?.stop()}catch{}atticSource?.disconnect();atticGain?.disconnect();atticSource=undefined;atticBuffer=undefined;try{bedroomSource?.stop()}catch{}bedroomSource?.disconnect();bedroomGain?.disconnect();bedroomSource=undefined;bedroomBuffer=undefined;try{source?.stop()}catch{}source?.disconnect();filter?.disconnect();gain?.disconnect();void context?.close().catch(()=>{});source=undefined;beadNoise=undefined}
  window.addEventListener('pagehide',dispose,{signal});signal.addEventListener('abort',dispose,{once:true})
  return{setRoom(id:string){room=id;update()},setGame(active:boolean){game=active;update()},setDialogue(active:boolean){dialogue=active;update()}}
 }

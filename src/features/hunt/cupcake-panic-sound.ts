@@ -1,8 +1,8 @@
 import { effectAudio } from '../../core/effect-audio'
 /** One original, locally synthesized comic scream → quivering wail per mission. */
 export function createCupcakePanicSound(signal:AbortSignal){
- let context:AudioContext|undefined,played=false,disposed=false
- let voice:{osc:OscillatorNode;lfo:OscillatorNode;output:GainNode;nodes:AudioNode[]}|undefined
+ let context:AudioContext|undefined,played=false,disposed=false,fleeing=false
+ let voice:{osc:OscillatorNode;lfo:OscillatorNode;output:GainNode;envelope:GainNode;mouth:BiquadFilterNode;vibrato:GainNode;nodes:AudioNode[]}|undefined
  function close(){const old=context;context=undefined;if(old)void old.close().catch(()=>{})}
  function stop(){
   if(!voice){close();return}
@@ -28,15 +28,28 @@ export function createCupcakePanicSound(signal:AbortSignal){
    envelope.gain.setValueAtTime(0,at);for(const [time,gain] of [[.028,.08],[.18,.072],[.42,.025],[.5,0],[.6,.09],[1,.075],[1.5,.065],[1.8,.055],[2.3,.035],[2.8,0]])envelope.gain.linearRampToValueAtTime(gain!,at+time!)
    output.gain.value=.85;limiter.threshold.value=-18;limiter.knee.value=12;limiter.ratio.value=3;limiter.attack.value=.005;limiter.release.value=.12
    osc.connect(low);low.connect(mouth).connect(mix).connect(envelope);low.connect(nasal).connect(body).connect(envelope);envelope.connect(output).connect(limiter).connect(context.destination)
-   const current={osc,lfo,output,nodes};voice=current
+   const current={osc,lfo,output,envelope,mouth,vibrato,nodes};voice=current
    osc.onended=()=>{nodes.forEach(node=>node.disconnect());if(voice===current){voice=undefined;close()}}
    osc.start(at);lfo.start(at);osc.stop(at+2.84);lfo.stop(at+2.84)
   }catch{stop()}
  }
- function fadeOut(seconds=.9){if(!voice||!context)return;try{const at=context.currentTime;voice.output.gain.cancelScheduledValues(at);voice.output.gain.setValueAtTime(voice.output.gain.value,at);voice.output.gain.linearRampToValueAtTime(0,at+seconds);voice.osc.stop(at+seconds+.02);voice.lfo.stop(at+seconds+.02)}catch{stop()}}
+ /** The turn takes 180ms; the wail then follows the entire 1.75s retreat. */
+ function flee(){
+  if(fleeing||disposed||!voice||!context||effectAudio.muted||document.hidden)return
+  fleeing=true
+  try{
+   const at=context.currentTime+.18,end=at+1.7
+   const pitch=voice.osc.frequency;pitch.cancelScheduledValues(at);pitch.setValueAtTime(pitch.value,at);pitch.exponentialRampToValueAtTime(310,at+.09);pitch.exponentialRampToValueAtTime(235,at+.5);pitch.exponentialRampToValueAtTime(165,end)
+   voice.envelope.gain.cancelScheduledValues(at);voice.envelope.gain.setValueAtTime(.05,at);voice.envelope.gain.linearRampToValueAtTime(.075,at+.04);voice.envelope.gain.linearRampToValueAtTime(.055,at+.65);voice.envelope.gain.linearRampToValueAtTime(.035,end)
+   voice.mouth.frequency.cancelScheduledValues(at);voice.mouth.frequency.setValueAtTime(720,at);voice.mouth.frequency.linearRampToValueAtTime(480,end)
+   voice.lfo.frequency.cancelScheduledValues(at);voice.lfo.frequency.setValueAtTime(12,at);voice.lfo.frequency.linearRampToValueAtTime(9,end);voice.vibrato.gain.setValueAtTime(38,at)
+   voice.output.gain.cancelScheduledValues(at);voice.output.gain.setValueAtTime(.85,at);voice.output.gain.linearRampToValueAtTime(0,end)
+   voice.osc.stop(end+.02);voice.lfo.stop(end+.02)
+  }catch{stop()}
+ }
  effectAudio.subscribe(()=>{if(effectAudio.muted)stop()},signal)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()},{signal})
  window.addEventListener('pagehide',stop,{signal})
  signal.addEventListener('abort',()=>{disposed=true;stop()},{once:true})
- return{unlock,play,fadeOut,stop}
+ return{unlock,play,flee,stop}
 }

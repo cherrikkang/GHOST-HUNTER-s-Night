@@ -53,7 +53,7 @@ export function createRoomMusic(scene:HTMLElement,signal:AbortSignal){
   if(disposed||!context||bedroomSource)return
   try{
    const ctx=context
-   bedroomBuffer??=(async()=>{const response=await fetch('/audio/ghost-disco-through-the-wall.wav');if(!response.ok)throw Error('bedroom audio');return ctx.decodeAudioData(await response.arrayBuffer())})().catch(error=>{bedroomBuffer=undefined;throw error})
+   bedroomBuffer??=(async()=>{const response=await fetch('/audio/ghost-disco-my-room.wav');if(!response.ok)throw Error('bedroom audio');return ctx.decodeAudioData(await response.arrayBuffer())})().catch(error=>{bedroomBuffer=undefined;throw error})
    const decoded=await bedroomBuffer;if(disposed||bedroomSource||!context)return
    bedroomSource=context.createBufferSource();bedroomGain=context.createGain();bedroomGain.gain.value=0;bedroomSource.buffer=decoded;bedroomSource.loop=true;bedroomSource.connect(bedroomGain).connect(context.destination)
    // Align the supplied room loop with the existing uninterrupted room transport.

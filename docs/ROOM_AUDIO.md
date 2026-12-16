@@ -23,3 +23,7 @@ My Room의 비즈 애니메이션이 작동 중일 때만 4~9초 불규칙 간�
 ## 마당 Cupcake Sneak 제공 음원
 
 복원 커밋: `41271be880248e73c9d2f7d97378eb0da2dfea38`. `/Users/chaerim/Downloads/Backyard v3 - Cupcake Sneak.wav`를 `public/audio/backyard-v3-cupcake-sneak.wav`로 원본 그대로 복사했다. 44.1 kHz 스테레오 PCM16, 약 17.4545초이며 시작과 끝 프레임은 0이다. native loop 한 개로 끊김 없이 반복하고, 구역 이동 시 동일 transport를 유지하면서 1초 동안 음량을 전환한다. 대화 시 25%, 음소거 시 0으로 낮춘다. 기존 마당 음악은 복원하지 않았다. SHA-256: `defb01d17da52c78256c00f4047d32a13c82e999972efc42df7834b8f84d17e4`. 실제 스피커 청취는 미검증이다.
+
+## 내 방 음악 교체
+
+`Ghost Disco - Living Room.wav`를 사용자 요청대로 My Room에 적용했다(거실 음악은 유지). 원본 그대로 `public/audio/ghost-disco-my-room.wav`에 복사했다. 24 kHz 모노 PCM16, 약 17.4545초. 기존 My Room gain .08, 반복 재생, 대화 음량 조절, 음소거, 구역 전환 로직은 유지했다. 이전 음원은 파일과 Git 기록에 보존하되 런타임에서는 사용하지 않는다. 새 음원 SHA-256: `248d96dc091bc51b7b0aed0d46e64ed02e721985eec1b4fa9326028dfae774af`.

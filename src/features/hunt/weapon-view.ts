@@ -35,7 +35,7 @@ export function mountWeaponView(scene:HTMLElement){
   if(blaster){
    const t=now-blaster.start,d=blaster.direction,aim=Math.min(1,t/110),recoil=t<110?0:Math.max(0,1-(t-110)/240),settle=t>550?Math.max(0,1-(t-550)/450):1
    strike.style.transform=`translate(${d.x*24*aim*settle+recoil*13}px,${d.y*20*aim*settle+recoil*14}px) rotate(${blaster.angle*aim*settle+recoil*4}deg) scale(${1-recoil*.035})`
-   if(t>=1000){blaster=undefined;strike.style.transform='';root.dataset.striking='false'}
+   if(t>=(loadout.weapon==='shotgun'?1250:1000)){blaster=undefined;strike.style.transform='';root.dataset.striking='false'}
    return
   }
   if(!swing)return
@@ -72,6 +72,6 @@ export function mountWeaponView(scene:HTMLElement){
  sync()
  return {sync,step,impact,reset,setVisible(visible:boolean){root.hidden=!visible||!loadout.weapon;if(!visible)reset()},busy:()=>!!swing||!!blaster||!!horn,
  beginHorn(target:Point,now:number){horn={start:now,direction:hammerDirection(target,innerWidth,innerHeight)};root.dataset.striking='true'},
- muzzle(){if(root.hidden||image.style.visibility==='hidden'||!image.complete||(loadout.weapon!=='blaster'&&loadout.weapon!=='horn'))return null;const r=muzzlePoint.getBoundingClientRect();return{x:r.x,y:r.y}},
+ muzzle(){if(root.hidden||image.style.visibility==='hidden'||!image.complete||(loadout.weapon!=='blaster'&&loadout.weapon!=='horn'&&loadout.weapon!=='shotgun'))return null;const r=muzzlePoint.getBoundingClientRect();return{x:r.x,y:r.y}},
  beginBlaster(target:Point,now:number){const tip=muzzlePoint.getBoundingClientRect(),rear=plane.lastElementChild!.getBoundingClientRect(),heading=Math.atan2(tip.y-rear.y,tip.x-rear.x),desired=Math.atan2(target.y-tip.y,target.x-tip.x),delta=Math.atan2(Math.sin(desired-heading),Math.cos(desired-heading))*180/Math.PI;blaster={start:now,direction:hammerDirection(target,innerWidth,innerHeight),angle:Math.max(-14,Math.min(14,delta))};root.dataset.striking='true'},begin(target:Point,now:number){swing={start:now,direction:hammerDirection(target,innerWidth,innerHeight)};root.dataset.striking='true'},dispose(){fitting++;reset();root.remove()}}
 }

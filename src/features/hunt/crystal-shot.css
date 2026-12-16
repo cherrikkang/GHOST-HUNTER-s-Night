@@ -1,0 +1,4 @@
+.crystal-shot{position:absolute;inset:0;width:100%;height:100%;z-index:3;overflow:hidden;pointer-events:none!important;filter:drop-shadow(0 0 2px #ed9bff77)}
+.crystal-shot *{pointer-events:none!important}
+.first-person-weapon[data-weapon=shotgun] .weapon-muzzle-plane{transform:rotate(33.5deg)}
+.first-person-weapon[data-weapon=shotgun] .weapon-muzzle-point{left:12%;top:46%}

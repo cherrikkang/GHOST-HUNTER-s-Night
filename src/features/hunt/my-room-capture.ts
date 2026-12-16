@@ -1,3 +1,5 @@
+import { createCrystalShot } from './crystal-shot'
+import { createCrystalSound } from './crystal-sound'
 import { createHornWave } from './horn-wave'
 import { createHornSound } from './horn-sound'
 import { createWeaponSounds } from './weapon-sounds'
@@ -11,7 +13,7 @@ import CaptureWorker from './capture.worker?worker'
 import { ghostBounds, mirroredPoint, opaqueAt, overlaps } from './capture-geometry'
 import type { Box, GhostPose, Point } from './capture-geometry'
 
-type Ghost = GhostPose & { node:HTMLDivElement; born:number; phase:number; contact:number; caught:number|null; id:string; lifecycle:'appearing'|'floating'|'capturing'|'captured'|'departing';captureStart?:number;frozen?:GhostPose;lasso?:ReturnType<typeof createYoyoLasso>; shot?:ReturnType<typeof createSlimeShot>; horn?:ReturnType<typeof createHornWave>;duration:number; expires:number;captureWeapon?:string;impacted?:boolean;throwSounded?:boolean;catchSounded?:boolean }
+type Ghost = GhostPose & { node:HTMLDivElement; born:number; phase:number; contact:number; caught:number|null; id:string; lifecycle:'appearing'|'floating'|'capturing'|'captured'|'departing';captureStart?:number;frozen?:GhostPose;lasso?:ReturnType<typeof createYoyoLasso>; shot?:ReturnType<typeof createSlimeShot>; crystal?:ReturnType<typeof createCrystalShot>;horn?:ReturnType<typeof createHornWave>;duration:number; expires:number;captureWeapon?:string;impacted?:boolean;throwSounded?:boolean;catchSounded?:boolean }
 
 /** Owned by the room shell. Activation never requests camera permission. */
 export function mountMyRoomCapture(scene:HTMLElement) {
@@ -22,6 +24,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   const events=new AbortController()
   const weaponSounds=createWeaponSounds(events.signal)
   const hornSound=createHornSound(events.signal)
+  const crystalSound=createCrystalSound(events.signal)
   const layer=document.createElement('div')
   layer.className='room-capture-layer';layer.setAttribute('aria-hidden','true')
   scene.insertBefore(layer,scene.querySelector('.hunt-hud'))
@@ -93,6 +96,11 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   }
   function catchGhost(ghost:Ghost,now:number) {
     if(ghost.caught!==null||ghost.lifecycle==='capturing'||roomProgress().count>=roomProgress().target)return
+    if(loadout.weapon==='shotgun'){
+      if(weaponView.busy()||!weaponView.muzzle())return
+      ghost.frozen=poseAt(ghost,now);ghost.lifecycle='capturing';ghost.captureWeapon='shotgun';ghost.captureStart=now;ghost.contact=0;ghost.node.dataset.state='capturing'
+      weaponView.beginBlaster(ghost.frozen,now);ghost.crystal=createCrystalShot(scene,ghost.frozen,ghost.id,weaponView.muzzle);crystalSound.play();return
+    }
     if(loadout.weapon==='horn'){
       if(weaponView.busy()||!weaponView.muzzle())return
       ghost.frozen=poseAt(ghost,now);ghost.lifecycle='capturing';ghost.captureWeapon='horn';ghost.captureStart=now;ghost.contact=0;ghost.node.dataset.state='capturing'
@@ -118,12 +126,12 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   function finishCapture(ghost:Ghost,now:number) {
     if(ghost.caught!==null||roomProgress().count>=roomProgress().target)return
     if(ghost.lifecycle==='capturing')ghost.node.hidden=true
-    ghost.horn?.dispose();ghost.horn=undefined;ghost.shot?.dispose();ghost.shot=undefined
+    ghost.crystal?.dispose();ghost.crystal=undefined;ghost.horn?.dispose();ghost.horn=undefined;ghost.shot?.dispose();ghost.shot=undefined
     ghost.lasso?.dispose();ghost.lasso=undefined
     ghost.caught=now;ghost.lifecycle='captured';ghost.node.dataset.state='captured';ghost.contact=0;ghost.node.classList.add('is-captured')
     roomProgress().count++
     scene.dispatchEvent(new CustomEvent('capture:success',{bubbles:true,detail:{count:roomProgress().count}}))
-    if(roomProgress().count===roomProgress().target){replacements=[];for(const other of ghosts)if(other.caught===null){other.horn?.dispose();other.horn=undefined;other.shot?.dispose();other.shot=undefined;other.lasso?.dispose();other.lasso=undefined;other.caught=now;other.lifecycle='departing';other.node.dataset.state='departing';other.node.classList.add('is-departing')}stopTracking()}
+    if(roomProgress().count===roomProgress().target){replacements=[];for(const other of ghosts)if(other.caught===null){other.crystal?.dispose();other.crystal=undefined;other.horn?.dispose();other.horn=undefined;other.shot?.dispose();other.shot=undefined;other.lasso?.dispose();other.lasso=undefined;other.caught=now;other.lifecycle='departing';other.node.dataset.state='departing';other.node.classList.add('is-departing')}stopTracking()}
     else replacements.push({id:ghost.id,at:now+2000+Math.random()*2000})
     say('유령을 잡았어요! 다른 유령에 검지를 가져가세요.')
   }
@@ -157,7 +165,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     }
     if(interaction){cursor.hidden=true;interaction(state==='running'&&aim?aim:null);animationFrame=state==='running'?requestAnimationFrame(tick):0;return}
     weaponView.step(now,aim,dt)
-    if(roomProgress().count>=roomProgress().target){replacements=[];for(const g of ghosts)if(g.caught===null){g.horn?.dispose();g.horn=undefined;g.shot?.dispose();g.shot=undefined;g.lasso?.dispose();g.lasso=undefined;g.caught=now;g.lifecycle='departing';g.node.classList.add('is-departing')}if(state!=='off')stopTracking()}
+    if(roomProgress().count>=roomProgress().target){replacements=[];for(const g of ghosts)if(g.caught===null){g.crystal?.dispose();g.crystal=undefined;g.horn?.dispose();g.horn=undefined;g.shot?.dispose();g.shot=undefined;g.lasso?.dispose();g.lasso=undefined;g.caught=now;g.lifecycle='departing';g.node.classList.add('is-departing')}if(state!=='off')stopTracking()}
     const handCanCapture=state==='running'&&!!aim&&!overMenu(aim)
     for(const ghost of ghosts){
       const pose=poseAt(ghost,now)
@@ -167,6 +175,12 @@ export function mountMyRoomCapture(scene:HTMLElement) {
       if(ghost.node.style.opacity!==opacity)ghost.node.style.opacity=opacity
       if(ghost.node.dataset.emerged!==emerged)ghost.node.dataset.emerged=emerged
       if(progress>=1&&ghost.lifecycle==='appearing'){ghost.lifecycle='floating';ghost.node.dataset.state='floating'}
+      if(ghost.lifecycle==='capturing'&&ghost.captureWeapon==='shotgun'){
+        const result=ghost.crystal!.update(now-ghost.captureStart!),sprite=ghost.node.querySelector('img')!,s=result.scale,q=result.squash??0
+        sprite.style.transform=`translateY(${result.bounce}px) scale(${s*(1+q)},${s*(1-q)})`;sprite.style.opacity=String(result.opacity)
+        if(result.done)finishCapture(ghost,now)
+        continue
+      }
       if(ghost.lifecycle==='capturing'&&ghost.captureWeapon==='horn'){
         const elapsed=now-ghost.captureStart!,result=ghost.horn!.update(elapsed),sprite=ghost.node.querySelector('img')!,p=result.suction,f=ghost.frozen!
         const pull=p*p*(3-2*p),x=f.x+(result.origin.x-f.x)*pull,y=f.y+(result.origin.y-f.y)*pull
@@ -214,17 +228,17 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     animationFrame=requestAnimationFrame(tick)
   }
   function resetField() {
-    weaponSounds.stop();hornSound.stop()
+    weaponSounds.stop();hornSound.stop();crystalSound.stop()
     weaponView.reset()
-    ghosts.forEach(ghost=>{ghost.horn?.dispose();ghost.horn=undefined;ghost.shot?.dispose();ghost.lasso?.dispose();ghost.node.remove()});ghosts=[];replacements=[];loseHand()
+    ghosts.forEach(ghost=>{ghost.crystal?.dispose();ghost.crystal=undefined;ghost.horn?.dispose();ghost.horn=undefined;ghost.shot?.dispose();ghost.lasso?.dispose();ghost.node.remove()});ghosts=[];replacements=[];loseHand()
     if(!active||!alpha||roomProgress().count>=roomProgress().target)return
     const now=performance.now();spawn(now);for(let i=1;i<3;i++)replacements.push({id:`initial-${i}`,at:now+i*(450+Math.random()*300)});if(!ghosts.length)replacements.push({id:'initial-0',at:now+500})
   }
   function pause(keepCamera=false) {
     if(!active||pausedAt!==null)return
-    weaponSounds.stop();hornSound.stop()
+    weaponSounds.stop();hornSound.stop();crystalSound.stop()
     weaponView.setVisible(false)
-    for(const g of ghosts)if((g.captureWeapon==='hammer'||g.captureWeapon==='yoyo'||g.captureWeapon==='blaster'||g.captureWeapon==='horn')&&g.lifecycle==='capturing'){g.horn?.dispose();g.horn=undefined;g.shot?.dispose();g.shot=undefined;g.lasso?.dispose();g.lasso=undefined;g.lifecycle='floating';g.node.dataset.state='floating';g.frozen=undefined;g.captureWeapon=undefined;g.captureStart=undefined;g.impacted=false;g.throwSounded=false;g.catchSounded=false;g.node.querySelector('img')!.removeAttribute('style')}
+    for(const g of ghosts)if((g.captureWeapon==='hammer'||g.captureWeapon==='yoyo'||g.captureWeapon==='blaster'||g.captureWeapon==='horn'||g.captureWeapon==='shotgun')&&g.lifecycle==='capturing'){g.crystal?.dispose();g.crystal=undefined;g.horn?.dispose();g.horn=undefined;g.shot?.dispose();g.shot=undefined;g.lasso?.dispose();g.lasso=undefined;g.lifecycle='floating';g.node.dataset.state='floating';g.frozen=undefined;g.captureWeapon=undefined;g.captureStart=undefined;g.impacted=false;g.throwSounded=false;g.catchSounded=false;g.node.querySelector('img')!.removeAttribute('style')}
     pausedAt=performance.now();active=false;cancelAnimationFrame(animationFrame);animationFrame=0
     layer.hidden=true;if(!keepCamera||state!=='running')stopTracking();else loseHand()
   }
@@ -237,12 +251,12 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     replacements.forEach(r=>{r.at+=delta});active=true;layer.hidden=false;lastTick=performance.now();animationFrame=requestAnimationFrame(tick)
   }
   function deactivate() {
-    weaponSounds.stop();hornSound.stop()
+    weaponSounds.stop();hornSound.stop();crystalSound.stop()
     weaponView.setVisible(false)
     pausedAt=null;layer.hidden=false
 
     active=false;cancelAnimationFrame(animationFrame);animationFrame=0
-    stopTracking();ghosts.forEach(ghost=>{ghost.horn?.dispose();ghost.horn=undefined;ghost.shot?.dispose();ghost.lasso?.dispose();ghost.node.remove()});ghosts=[];replacements=[];say('')
+    stopTracking();ghosts.forEach(ghost=>{ghost.crystal?.dispose();ghost.crystal=undefined;ghost.horn?.dispose();ghost.horn=undefined;ghost.shot?.dispose();ghost.lasso?.dispose();ghost.node.remove()});ghosts=[];replacements=[];say('')
   }
   function activate() {
     if(active||disposed||(scene.dataset.backyardDialogue==='true'||scene.dataset.cupcakeMissionActive==='true'))return

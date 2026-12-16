@@ -1,4 +1,5 @@
 import './style.css'
+import {mountDecoration} from './decorate'
 import TrackingWorker from './tracking.worker?worker'
 import {archivePhoto,boothWeapons,frames,PHOTO_W,PHOTO_H} from './config'
 import type {HandSide,WeaponId} from './config'
@@ -17,7 +18,7 @@ export function mountArchive(host:HTMLElement,options:{onClosed:()=>void}){
  <div class="archive-hand-choice"><span>마우스 테스트 · 장착할 손</span><button data-hand="Left" aria-pressed="false">왼손</button><button data-hand="Right" aria-pressed="true">오른손</button><button class="archive-unequip">무기 해제</button></div>
  <output class="archive-countdown" aria-live="assertive"></output><i class="archive-flash"></i>
  <div class="archive-message"><p role="status" aria-live="polite">카메라를 준비하고 있어요.</p><button class="archive-retry-camera">카메라 재시도</button><button class="archive-retry-tracking" hidden>손 인식 재시도</button><small>검지를 무기 버튼에 0.4초, 방울에 0.5초 대세요. 영상은 기기에만 머물러요.</small></div>
- <div class="archive-preview" hidden><img class="archive-photo" alt="촬영된 헌터 사진"><div><button class="archive-retake">다시 찍기</button><button class="archive-decorate">사진 꾸미기</button><a class="archive-download" download="ghost-hunter-photo.png">사진 저장</a></div><p role="status"></p></div>
+ <div class="archive-preview" hidden><img class="archive-photo" alt="촬영된 헌터 사진"><div><button class="archive-retake">다시 찍기</button><button class="archive-decorate">DECORATE</button><a class="archive-download" download="ghost-hunter-photo.png">SAVE PHOTO</a></div><p role="status"></p></div>
  </div></section>`
  const q=<T extends HTMLElement>(s:string)=>host.querySelector<T>(s)!
  const scene=q<HTMLElement>('.archive-scene'),stage=q<HTMLElement>('.archive-stage'),canvas=q<HTMLCanvasElement>('.archive-view'),ctx=canvas.getContext('2d')!
@@ -25,6 +26,8 @@ export function mountArchive(host:HTMLElement,options:{onClosed:()=>void}){
  const video=document.createElement('video');video.muted=true;video.playsInline=true
  const events=new AbortController(),images=new Map<string,HTMLImageElement>(),poses:Partial<Record<HandSide,Pose>>={},raw:Partial<Record<HandSide,Pose>>={}
  const dwells={Left:new Dwell(),Right:new Dwell()}
+ let editing=false
+ const editor=mountDecoration(stage,{onBack:()=>{editing=false;stopCamera();cancelAnimationFrame(raf);preview.hidden=false;lock()},onCamera:()=>void startCamera()})
  let active=false,disposed=false,epoch=0,stream:MediaStream|undefined,worker:Worker|undefined,workerReady=false,busy=false,raf=0,lastInference=0,lastVideoTime=-1,assetsReady=false,frame=archivePhoto.frame,deadline=0,capturePending=false,menuOpen=false,menuSince=0,selectedHand:HandSide='Right',mouseTest=false,cameraReady=false,loadingCamera=false,photoUrl='',lastTick=0
  const arrows=[q<HTMLButtonElement>('.archive-prev'),q<HTMLButtonElement>('.archive-next')]
  const bubbles=[...host.querySelectorAll<HTMLButtonElement>('.archive-bubble')]
@@ -37,24 +40,25 @@ export function mountArchive(host:HTMLElement,options:{onClosed:()=>void}){
  function chooseSide(side:HandSide){selectedHand=side;host.querySelectorAll<HTMLButtonElement>('[data-hand]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.hand===side)))}
  function equip(side:HandSide,id:WeaponId){if(deadline||!active||!preview.hidden)return;archivePhoto.weapons[side]=id;chooseSide(side);stage.dataset.equipped=id;message.textContent=`${side==='Left'?'왼손':'오른손'}에 ${boothWeapons.find(w=>w.id===id)!.name} 장착!`;setMenu(false);menuButton.classList.remove('selected');void menuButton.offsetWidth;menuButton.classList.add('selected')}
  function lock(){shutter.disabled=!cameraReady||!assetsReady||!!deadline||capturePending||!preview.hidden;arrows.forEach(b=>b.disabled=!!deadline||capturePending||!preview.hidden);menuButton.disabled=!!deadline||capturePending}
- function stopCamera(){epoch++;deadline=0;capturePending=false;count.textContent='';loadingCamera=false;cameraReady=false;workerReady=false;busy=false;worker?.terminate();worker=undefined;stream?.getTracks().forEach(t=>t.stop());stream=undefined;video.pause();video.srcObject=null;delete poses.Left;delete poses.Right;delete raw.Left;delete raw.Right;dwells.Left.reset();dwells.Right.reset();lock()}
+ function stopCamera(){editor.suspend();epoch++;deadline=0;capturePending=false;count.textContent='';loadingCamera=false;cameraReady=false;workerReady=false;busy=false;worker?.terminate();worker=undefined;stream?.getTracks().forEach(t=>t.stop());stream=undefined;video.pause();video.srcObject=null;delete poses.Left;delete poses.Right;delete raw.Left;delete raw.Right;dwells.Left.reset();dwells.Right.reset();lock()}
  function beginTracking(token:number){worker?.terminate();workerReady=false;busy=false;lastVideoTime=-1
   try{worker=new TrackingWorker();worker.onmessage=({data})=>{
    if(!active||token!==epoch)return
    if(data.type==='ready'){workerReady=true;q<HTMLElement>('.archive-retry-tracking').hidden=true;message.textContent='양손을 보여주세요. 무기 없이도 촬영할 수 있어요.'}
    if(data.type==='error'){busy=false;workerReady=false;worker?.terminate();worker=undefined;message.textContent='손 인식 모델을 불러오지 못했어요. 마우스 선택과 촬영은 계속 사용할 수 있어요.';q<HTMLElement>('.archive-retry-tracking').hidden=false}
-   if(data.type==='result'){busy=false;updateHands(data.hands,performance.now())}
-  };worker.onerror=()=>{if(token!==epoch)return;busy=false;workerReady=false;message.textContent='손 인식 오류예요. 손 인식 재시도를 눌러주세요.';q<HTMLElement>('.archive-retry-tracking').hidden=false}
+   if(data.type==='result'){busy=false;if(editing)editor.onHands(data.hands,video.videoWidth,video.videoHeight,performance.now());else updateHands(data.hands,performance.now())}
+   if(editing&&data.type!=='result')editor.cameraStatus(data.type==='ready'?'한 손의 검지를 접었다 펴주세요. 영상은 표시되지 않아요.':message.textContent??'')
+  };worker.onerror=()=>{if(token!==epoch)return;busy=false;workerReady=false;message.textContent='손 인식 오류예요. 손 인식 재시도를 눌러주세요.';q<HTMLElement>('.archive-retry-tracking').hidden=false;if(editing)editor.cameraStatus(message.textContent??'')}
   worker.postMessage({type:'init',base:new URL('/hand-tracking/',location.href).href})
-  }catch{message.textContent='이 브라우저에서는 손 인식을 시작할 수 없어요. 마우스로 선택해주세요.'}
+  }catch{message.textContent='이 브라우저에서는 손 인식을 시작할 수 없어요. 마우스로 선택해주세요.';if(editing)editor.cameraStatus(message.textContent)}
  }
- async function startCamera(){if(loadingCamera||!active)return;stopCamera();loadingCamera=true;const token=epoch;message.textContent='카메라 권한을 허용해주세요.';q<HTMLElement>('.archive-retry-camera').hidden=true
+ async function startCamera(){if(loadingCamera||!active)return;stopCamera();loadingCamera=true;const token=epoch;message.textContent='카메라 권한을 허용해주세요.';if(editing)editor.cameraStatus(message.textContent);q<HTMLElement>('.archive-retry-camera').hidden=true
   try{if(!navigator.mediaDevices?.getUserMedia)throw Error('secure')
    const acquired=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}},audio:false})
    if(!active||token!==epoch){acquired.getTracks().forEach(t=>t.stop());return}stream=acquired;video.srcObject=acquired;await video.play();if(!active||token!==epoch)return
    cameraReady=video.videoWidth>0;loadingCamera=false;message.textContent='카메라 연결 완료. 양손 인식 모델을 준비하고 있어요.';beginTracking(token);lock()
-   acquired.getVideoTracks()[0]?.addEventListener('ended',()=>{if(active&&token===epoch){stopCamera();message.textContent='카메라 연결이 끊겼어요. 재시도해주세요.';q<HTMLElement>('.archive-retry-camera').hidden=false}},{once:true})
-  }catch(error){if(!active||token!==epoch)return;loadingCamera=false;cameraReady=false;const name=error instanceof DOMException?error.name:'';message.textContent=name==='NotAllowedError'?'카메라 권한이 거부되었어요. 주소창의 카메라 권한을 허용한 뒤 재시도해주세요.':name==='NotFoundError'?'카메라를 찾지 못했어요. 연결한 뒤 재시도해주세요.':'카메라를 열 수 없어요. 다른 앱의 사용 여부와 HTTPS 연결을 확인한 뒤 재시도해주세요.';q<HTMLElement>('.archive-retry-camera').hidden=false;lock()}
+   acquired.getVideoTracks()[0]?.addEventListener('ended',()=>{if(active&&token===epoch){stopCamera();message.textContent='카메라 연결이 끊겼어요. 재시도해주세요.';q<HTMLElement>('.archive-retry-camera').hidden=false;if(editing)editor.cameraStatus(message.textContent??'')}},{once:true})
+  }catch(error){if(!active||token!==epoch)return;loadingCamera=false;cameraReady=false;const name=error instanceof DOMException?error.name:'';message.textContent=name==='NotAllowedError'?'카메라 권한이 거부되었어요. 주소창의 카메라 권한을 허용한 뒤 재시도해주세요.':name==='NotFoundError'?'카메라를 찾지 못했어요. 연결한 뒤 재시도해주세요.':'카메라를 열 수 없어요. 다른 앱의 사용 여부와 HTTPS 연결을 확인한 뒤 재시도해주세요.';q<HTMLElement>('.archive-retry-camera').hidden=false;if(editing)editor.cameraStatus(message.textContent??'');lock()}
  }
  function updateHands(hands:Detection[],now:number){
   const assigned=associate(hands,raw,now),rect=frames[frame]!.window
@@ -106,9 +110,9 @@ export function mountArchive(host:HTMLElement,options:{onClosed:()=>void}){
   q<HTMLImageElement>('.archive-photo').src=photoUrl;q<HTMLAnchorElement>('.archive-download').href=photoUrl;preview.hidden=false;workerReady=false;cancelAnimationFrame(raf);message.textContent='찰칵! 사진이 완성됐어요.';stage.dataset.captures=String(Number(stage.dataset.captures??0)+1);lock()
  }
  function tick(now:number){if(!active)return;raf=requestAnimationFrame(tick);if(document.hidden)return
-  if(now-lastTick>=1000/30){lastTick=now;render(ctx,canvas.width,canvas.height,now);dwell(now)}
+  if(now-lastTick>=1000/30){lastTick=now;if(editing)editor.tick(now);else{render(ctx,canvas.width,canvas.height,now);dwell(now)}}
   if(deadline){count.textContent=String(Math.max(1,Math.ceil((deadline-now)/1000)));if(now>=deadline)void capture(now)}
-  if(cameraReady&&workerReady&&!busy&&preview.hidden&&now-lastInference>65&&video.currentTime!==lastVideoTime){busy=true;lastInference=now;lastVideoTime=video.currentTime;const token=epoch
+  if(cameraReady&&workerReady&&!busy&&(editing||preview.hidden)&&now-lastInference>65&&video.currentTime!==lastVideoTime){busy=true;lastInference=now;lastVideoTime=video.currentTime;const token=epoch
    void createImageBitmap(video,{resizeWidth:640,resizeHeight:Math.round(640*video.videoHeight/video.videoWidth)}).then(bitmap=>{if(!active||token!==epoch||!worker){bitmap.close();return}worker.postMessage({type:'frame',frame:bitmap,timestamp:now},[bitmap])}).catch(()=>{if(token===epoch)busy=false})
   }
  }
@@ -121,13 +125,13 @@ export function mountArchive(host:HTMLElement,options:{onClosed:()=>void}){
  q<HTMLElement>('.archive-retry-camera').addEventListener('click',()=>void startCamera(),{signal:events.signal})
  q<HTMLElement>('.archive-retry-tracking').addEventListener('click',()=>{if(cameraReady)beginTracking(epoch)},{signal:events.signal})
  q<HTMLElement>('.archive-retake').addEventListener('click',()=>{preview.hidden=true;preview.querySelector('p')!.textContent='';cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);if(cameraReady)beginTracking(epoch);else void startCamera();lock()},{signal:events.signal})
- q<HTMLElement>('.archive-decorate').addEventListener('click',()=>{if(!archivePhoto.blob)return;host.dispatchEvent(new CustomEvent('archive:decorate',{bubbles:true,detail:{blob:archivePhoto.blob,url:archivePhoto.url,frame:archivePhoto.frame}}));preview.querySelector('p')!.textContent='꾸미기에 사용할 사진을 보관했어요. 반짝이풀 화면은 다음에 연결됩니다.'},{signal:events.signal})
- function close(){if(!active)return;active=false;deadline=0;capturePending=false;cancelAnimationFrame(raf);stopCamera();setMenu(false);count.textContent='';host.hidden=true;options.onClosed()}
+ q<HTMLElement>('.archive-decorate').addEventListener('click',()=>{if(!archivePhoto.blob||editing)return;editing=true;setMenu(false);preview.hidden=true;void editor.open(archivePhoto.url,frames[archivePhoto.frame]!.window).then(()=>{if(!active||!editing)return;cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);if(cameraReady)beginTracking(epoch);else editor.cameraStatus('마우스로 그리거나 손 인식 시작을 눌러주세요.')})},{signal:events.signal})
+ function close(){if(!active)return;editing=false;editor.close();active=false;deadline=0;capturePending=false;cancelAnimationFrame(raf);stopCamera();setMenu(false);count.textContent='';host.hidden=true;options.onClosed()}
  q<HTMLElement>('.archive-back').addEventListener('click',close,{signal:events.signal})
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&active){deadline=0;capturePending=false;count.textContent='';stopCamera();message.textContent='카메라를 일시 중지했어요. 돌아오면 재시도해주세요.';q<HTMLElement>('.archive-retry-camera').hidden=false}},{signal:events.signal})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&active){deadline=0;capturePending=false;count.textContent='';stopCamera();message.textContent='카메라를 일시 중지했어요. 돌아오면 재시도해주세요.';q<HTMLElement>('.archive-retry-camera').hidden=false;if(editing)editor.cameraStatus(message.textContent??'')}},{signal:events.signal})
  return {
   async open(){if(disposed||active)return;active=true;host.hidden=false;preview.hidden=true;frame=archivePhoto.frame;stage.dataset.frame=String(frame);scene.animate([{opacity:0},{opacity:1}],{duration:300});void startCamera();cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);try{await loadAssets();if(active)lock()}catch{if(active)message.textContent='프레임 또는 무기 이미지를 불러오지 못했어요. Back으로 돌아갔다가 다시 열어주세요.'}},
   close,
-  dispose(){disposed=true;active=false;deadline=0;cancelAnimationFrame(raf);stopCamera();events.abort();scene.getAnimations({subtree:true}).forEach(a=>a.cancel());host.innerHTML=''},
+  dispose(){disposed=true;editing=false;editor.dispose();active=false;deadline=0;cancelAnimationFrame(raf);stopCamera();events.abort();scene.getAnimations({subtree:true}).forEach(a=>a.cancel());host.innerHTML=''},
  }
 }

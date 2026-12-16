@@ -25,7 +25,7 @@ Index-tip dwell: menu 400ms, weapon 500ms. Per-hand dwell latches and resets on 
 
 Countdown uses one `performance.now()` deadline (3000ms), with a single capture latch. Capture occurs on the first animation frame at/after the deadline; the unavoidable frame scheduling delay is at most the next rendered frame under normal load. Camera/tracking remains active during countdown. Arrow changes and capture are locked. Output is PNG at 2880 × 1800. Video then weapons are clipped to the photo window; frame and its decorative title/cupcakes render last. All controls, rings, countdown and status are DOM elements and never reach the photo canvas.
 
-`archivePhoto` holds the latest Blob, object URL, frame ID and independent hand equipment for this page lifetime. Retake preserves equipment and stream. Download is provided. Decorate emits bubbling `archive:decorate` with `{blob, url, frame}` and confirms preservation; no glitter editor is implemented. Replacing a photo revokes the previous URL. Nothing is persisted to localStorage or a server.
+`archivePhoto` holds the latest Blob, object URL, frame ID and independent hand equipment for this page lifetime. Retake preserves equipment and stream. Download is provided. SAVE PHOTO downloads the untouched captured composite. DECORATE opens the glitter editor described in `docs/GLITTER_EDITOR.md`. The captured composite remains immutable; the editor keeps a separate ink layer and stroke history. Replacing a photo revokes the previous URL. Nothing is persisted to localStorage or a server.
 
 ## Validation
 

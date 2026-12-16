@@ -16,11 +16,11 @@ export function mountSlush(host:HTMLElement,options:Options){
   const events=new AbortController()
   const sound=createSlushSound(events.signal)
   host.innerHTML=`<section class="slush-detail" role="dialog" aria-modal="true" aria-label="슬러시 마시기" data-state="closed">
-    <img class="slush-background" src="/todo/background.png" alt="" draggable="false">
+    <img class="slush-background" src="./todo/background.png" alt="" draggable="false">
     <div class="slush-composition">
       <div class="slush-pouch-position"><div class="slush-pouch-feedback"><canvas class="slush-pouch" width="1036" height="1718" role="img" aria-label="입을 열었다 닫아 마시는 슬러시 파우치"></canvas></div></div>
       <p class="slush-prompt">Open and close — take a sip!</p>
-      <button class="slush-back" type="button" aria-label="Back — 투두리스트로 돌아가기" disabled><img src="/todo/back.png" alt="" draggable="false"></button>
+      <button class="slush-back" type="button" aria-label="Back — 투두리스트로 돌아가기" disabled><img src="./todo/back.png" alt="" draggable="false"></button>
       <div class="slush-controls">
         <p class="slush-method">입으로 마시기</p>
         <p class="slush-state" role="status" aria-live="polite">카메라 시작을 누르고 얼굴과 어깨를 원 안에 맞춰주세요.</p><p class="slush-progress"></p>

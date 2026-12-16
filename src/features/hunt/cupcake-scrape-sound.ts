@@ -12,7 +12,7 @@ export function createCupcakeScrapeSound(signal:AbortSignal){
   try{current.source.stop(at+.025)}catch{}
  }
  async function prepare(ctx:AudioContext){
-  try{const response=await fetch('/audio/cupcake-cream-scrape.mp3');if(!response.ok)throw Error('scrape audio');const decoded=await ctx.decodeAudioData(await response.arrayBuffer());if(!disposed)buffer=decoded}catch{/* Allow a later gesture to retry; never delay a stroke. */}finally{loading=undefined}
+  try{const response=await fetch('./audio/cupcake-cream-scrape.mp3');if(!response.ok)throw Error('scrape audio');const decoded=await ctx.decodeAudioData(await response.arrayBuffer());if(!disposed)buffer=decoded}catch{/* Allow a later gesture to retry; never delay a stroke. */}finally{loading=undefined}
  }
  function unlock(){
   if(disposed||effectAudio.muted)return

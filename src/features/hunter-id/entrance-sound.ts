@@ -1,7 +1,7 @@
 import { effectAudio } from '../../core/effect-audio'
 /** Original supplied file; one player, never looped or replayed on unmute. */
 export function createIdEntranceSound(signal:AbortSignal){
- const audio=new Audio('/hunter-id/entrance.mp3');audio.preload='auto';audio.volume=.5;audio.loop=false
+ const audio=new Audio('./hunter-id/entrance.mp3');audio.preload='auto';audio.volume=.5;audio.loop=false
  let disposed=false
  function stop(){audio.pause();audio.currentTime=0}
  effectAudio.subscribe(()=>{if(effectAudio.muted)stop()},signal)

@@ -14,7 +14,7 @@ export class SlushPouch {
   readonly surfaceBottom=1660
   constructor(canvas:HTMLCanvasElement){
     this.canvas=canvas;canvas.width=this.width;canvas.height=this.height
-    this.empty.src='/slush/empty.png';this.material.src='/slush/material.png';this.content.src='/slush/content.png'
+    this.empty.src='./slush/empty.png';this.material.src='./slush/material.png';this.content.src='./slush/content.png'
   }
   get canDrain(){return this.loaded}
   contains(u:number,v:number){

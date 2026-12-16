@@ -83,7 +83,7 @@ export function mountSlushCamera(scene:HTMLElement,options:Options){
      }
     }
    }
-   tracker.postMessage({type:'init',base:new URL('/',location.href).href})
+   tracker.postMessage({type:'init',base:new URL('./',document.baseURI).href})
   }catch(error){
    if(token!==session)return
    const e=error as Error

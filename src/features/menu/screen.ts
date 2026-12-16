@@ -17,17 +17,17 @@ export function mountMenu(host: HTMLElement, options: MenuOptions = {}) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   host.innerHTML = `
     <main class="menu" aria-label="GHOST HUNTER’s Night 메인 메뉴">
-      <img class="intro-room" src="/intro/room.png" width="2880" height="1800" alt="" draggable="false" />
+      <img class="intro-room" src="./intro/room.png" width="2880" height="1800" alt="" draggable="false" />
       <div class="menu-foreground" inert aria-hidden="true">
         <div class="menu-composition">
-          <img class="menu-title" src="/intro/title-ghosts.png" width="1891" height="1184" alt="Ghost Hunter’s Night!" draggable="false" />
+          <img class="menu-title" src="./intro/title-ghosts.png" width="1891" height="1184" alt="Ghost Hunter’s Night!" draggable="false" />
           <nav class="menu-controls" aria-label="헌터 메뉴">
             <div class="menu-signal" aria-hidden="true">
-              <img class="menu-signal-fixed" src="/menu/signal.png" width="614" height="204" alt="" draggable="false" />
-              <img class="menu-signal-wave" src="/menu/signal.png" width="614" height="204" alt="" draggable="false" />
+              <img class="menu-signal-fixed" src="./menu/signal.png" width="614" height="204" alt="" draggable="false" />
+              <img class="menu-signal-wave" src="./menu/signal.png" width="614" height="204" alt="" draggable="false" />
             </div>
             <div class="menu-buttons">
-              ${menuItems.map(item => `<button class="menu-button" type="button" data-action="${item.id}" aria-label="${item.label}" disabled><img src="/menu/${item.image}" width="962" height="187" alt="" draggable="false" /></button>`).join('')}
+              ${menuItems.map(item => `<button class="menu-button" type="button" data-action="${item.id}" aria-label="${item.label}" disabled><img src="./menu/${item.image}" width="962" height="187" alt="" draggable="false" /></button>`).join('')}
             </div>
           </nav>
         </div>

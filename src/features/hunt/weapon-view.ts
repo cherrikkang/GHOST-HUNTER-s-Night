@@ -19,7 +19,7 @@ export function mountWeaponView(scene:HTMLElement){
  function sync(){
   reset();const id=loadout.weapon,token=++fitting;root.hidden=!id;root.dataset.weapon=id??''
   if(!id){image.removeAttribute('src');return}
-  image.style.visibility='hidden';image.src=`/weapons/${id}.png`
+  image.style.visibility='hidden';image.src=`./weapons/${id}.png`
   void fitWeapon(id).then(fit=>{if(token!==fitting)return;for(const [key,value] of Object.entries(fit)){image.style.setProperty(key,value+'%');plane.style.setProperty(key,value+'%')}image.style.visibility='visible'}).catch(()=>{if(token===fitting){image.style.cssText='width:100%;height:100%;left:0;top:0';image.style.visibility='visible';plane.style.cssText='width:100%;height:100%;left:0;top:0'}})
  }
  function step(now:number,aim:Point|undefined,dt:number){

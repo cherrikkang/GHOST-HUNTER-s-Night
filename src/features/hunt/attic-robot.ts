@@ -13,7 +13,7 @@ export function mountAtticRobot(scene:HTMLElement){
    <path d="M118 86 L132 95 L144 124 L176 173 L186 185 L181 191 L169 190 L163 182 L161 173 L132 141 L115 116 Z"/>
   </clipPath><filter id="${id}-shadow"><feGaussianBlur stdDeviation="5"/></filter></defs>
   <ellipse class="robot-shadow" fill="#060b06" opacity=".4" filter="url(#${id}-shadow)"/>
-  <g class="robot-figure"><svg class="robot-sprite" viewBox="0 0 186 202"><image href="/hunt/attic-robot/source.png" width="186" height="202" clip-path="url(#${id})"/></svg></g>
+  <g class="robot-figure"><svg class="robot-sprite" viewBox="0 0 186 202"><image href="./hunt/attic-robot/source.png" width="186" height="202" clip-path="url(#${id})"/></svg></g>
   <line class="robot-laser-halo" stroke="#a4ff40" stroke-width="5" style="filter:blur(1.5px)" opacity=".12"/>
   <line class="robot-laser-core" stroke="#caff74" stroke-width="1.8" opacity=".78"/>
   <g class="robot-spot"><ellipse rx="28" ry="10" fill="#8eff20" opacity=".13"/><ellipse rx="10" ry="3.7" fill="#b8ff61" opacity=".3"/><ellipse rx="3.5" ry="1.8" fill="#e9ffb7" opacity=".95"/></g>

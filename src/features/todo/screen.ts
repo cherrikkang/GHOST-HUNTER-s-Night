@@ -11,17 +11,17 @@ export function mountTodo(host: HTMLElement, options: TodoOptions) {
   const controller = new AbortController()
   host.innerHTML = `
     <section class="todo-detail" role="dialog" aria-modal="true" aria-label="To do list">
-      <img class="todo-background" src="/todo/background.png" width="2880" height="1800" alt="" draggable="false" />
+      <img class="todo-background" src="./todo/background.png" width="2880" height="1800" alt="" draggable="false" />
       <div class="todo-composition">
-        <div class="todo-note-position"><div class="todo-note-sheet"><img class="todo-note" src="/todo/note.png" width="1119" height="1207" alt="To do list. Checked: 1. Watch Ghostbusters! 2. Check if my ghost detector works. 3. Drink an energy drink. Unchecked: 4. Start ghost hunting at 9 PM!! P.S. DON'T FALL ASLEEP!!!" draggable="false" /><button class="todo-energy" type="button" aria-label="3. Drink an energy drink — 슬러시 마시기 열기" disabled></button></div></div>
-        <button class="todo-back" type="button" aria-label="Back — 이전 장소로 돌아가기" disabled><img src="/todo/back.png" width="160" height="174" alt="" draggable="false" /></button>
+        <div class="todo-note-position"><div class="todo-note-sheet"><img class="todo-note" src="./todo/note.png" width="1119" height="1207" alt="To do list. Checked: 1. Watch Ghostbusters! 2. Check if my ghost detector works. 3. Drink an energy drink. Unchecked: 4. Start ghost hunting at 9 PM!! P.S. DON'T FALL ASLEEP!!!" draggable="false" /><button class="todo-energy" type="button" aria-label="3. Drink an energy drink — 슬러시 마시기 열기" disabled></button></div></div>
+        <button class="todo-back" type="button" aria-label="Back — 이전 장소로 돌아가기" disabled><img src="./todo/back.png" width="160" height="174" alt="" draggable="false" /></button>
       </div>
     </section>`
   const sheet = host.querySelector<HTMLElement>('.todo-note-sheet')!
   const unchecked = document.createElement('div')
   unchecked.className='todo-energy-unchecked'
   unchecked.setAttribute('aria-hidden','true')
-  unchecked.innerHTML='<img class="todo-paper-sample" src="/todo/note.png" alt="" draggable="false" />'
+  unchecked.innerHTML='<img class="todo-paper-sample" src="./todo/note.png" alt="" draggable="false" />'
   sheet.insertBefore(unchecked,sheet.querySelector('.todo-energy'))
   const note = host.querySelector<HTMLImageElement>('.todo-note')!
   const scene = host.querySelector<HTMLElement>('.todo-detail')!

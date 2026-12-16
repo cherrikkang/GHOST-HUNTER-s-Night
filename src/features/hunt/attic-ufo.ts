@@ -8,7 +8,7 @@ export function mountAtticUfo(scene: HTMLElement) {
   root.innerHTML = '<canvas class="attic-ufo-surface" width="340" height="300"></canvas>'
   scene.insertBefore(root, scene.querySelector('.room-capture-layer') ?? scene.querySelector('.hunt-hud'))
   const canvas = root.querySelector<HTMLCanvasElement>('canvas')!, ctx = canvas.getContext('2d')!
-  const original = new Image(); original.src = '/hunt/attic-clean.png'
+  const original = new Image(); original.src = './hunt/attic-clean.png'
   const base = document.createElement('canvas'); base.width = 340; base.height = 300
   const b = base.getContext('2d')!
   // Local canvas starts at background (650,240), in the shared 2880×1800 frame.

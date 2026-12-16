@@ -2,7 +2,7 @@ import { effectAudio } from '../../core/effect-audio'
 /** Bounded, reusable one-shot players; timing is driven by capture animation progress. */
 export function createWeaponSounds(signal:AbortSignal){
  const files={hammer:'soul-hammer-star-shower',throw:'soul-catch-yoyo-throw',catch:'soul-catch-yoyo-catch'} as const
- const players=Object.fromEntries(Object.entries(files).map(([key,file])=>{const audio=new Audio(`/audio/${file}.wav`);audio.preload='auto';audio.volume=.5;audio.loop=false;return [key,audio]})) as Record<keyof typeof files,HTMLAudioElement>
+ const players=Object.fromEntries(Object.entries(files).map(([key,file])=>{const audio=new Audio(`./audio/${file}.wav`);audio.preload='auto';audio.volume=.5;audio.loop=false;return [key,audio]})) as Record<keyof typeof files,HTMLAudioElement>
  let disposed=false
  function stop(){for(const audio of Object.values(players)){audio.pause();audio.currentTime=0}}
  effectAudio.subscribe(()=>{if(effectAudio.muted)stop()},signal)

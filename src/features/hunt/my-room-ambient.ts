@@ -20,8 +20,8 @@ export function mountMyRoomAmbient(scene: HTMLElement) {
   const beadContext = beads.getContext('2d')!
   const screen = crt.getContext('2d')!
   const image = new Image(), ghost = new Image()
-  image.src = '/hunt/bead-curtain.png'
-  ghost.src = '/hunt/my-room-ghost.png'
+  image.src = './hunt/bead-curtain.png'
+  ghost.src = './hunt/my-room-ghost.png'
   let assetsReady = false
   const ready = Promise.all([image.decode(), ghost.decode()]).then(() => {
     if (!disposed) assetsReady = true

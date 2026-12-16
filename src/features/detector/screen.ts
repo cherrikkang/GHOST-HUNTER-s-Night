@@ -6,20 +6,20 @@ export function mountDetector(host: HTMLElement, options: DetectorOptions) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   host.innerHTML = `
     <section class="detector-detail" role="dialog" aria-modal="true" aria-label="Ghost Detector" data-state="closed">
-      <img class="detector-background" src="/detector/background.png" width="2880" height="1800" alt="" draggable="false" />
+      <img class="detector-background" src="./detector/background.png" width="2880" height="1800" alt="" draggable="false" />
       <div class="detector-composition">
         <div class="detector-device-position">
           <div class="detector-rise">
             <div class="detector-shake">
-              <img class="detector-body" src="/detector/body.png" width="1418" height="2464" alt="Ghost Detector 기본 레이더" draggable="false" />
+              <img class="detector-body" src="./detector/body.png" width="1418" height="2464" alt="Ghost Detector 기본 레이더" draggable="false" />
               <div class="detector-ghosts detector-circle" aria-hidden="true"></div>
             </div>
             <button class="detector-hit detector-circle" type="button" aria-label="레이더 화면 살펴보기" disabled></button>
           </div>
         </div>
-        <img class="detector-title" src="/detector/title.png" width="728" height="348" alt="Ghost Detector" draggable="false" />
-        <div class="detector-prompt-position"><img class="detector-prompt" src="/detector/prompt.png" width="474" height="61" alt="Hover over the detector!" draggable="false" /></div>
-        <button class="todo-back detector-back" type="button" aria-label="Back — 이전 장소로 돌아가기" disabled><img src="/todo/back.png" width="160" height="174" alt="" draggable="false" /></button>
+        <img class="detector-title" src="./detector/title.png" width="728" height="348" alt="Ghost Detector" draggable="false" />
+        <div class="detector-prompt-position"><img class="detector-prompt" src="./detector/prompt.png" width="474" height="61" alt="Hover over the detector!" draggable="false" /></div>
+        <button class="todo-back detector-back" type="button" aria-label="Back — 이전 장소로 돌아가기" disabled><img src="./todo/back.png" width="160" height="174" alt="" draggable="false" /></button>
       </div>
     </section>`
   const scene = host.querySelector<HTMLElement>('.detector-detail')!
@@ -34,7 +34,7 @@ export function mountDetector(host: HTMLElement, options: DetectorOptions) {
   })
   size.observe(back)
   const ghostSource = new Image()
-  ghostSource.src = '/detector/ghost.png'
+  ghostSource.src = './detector/ghost.png'
   let state: 'closed' | 'opening' | 'open' | 'closing' = 'closed'
   let disposed = false
   let opening: Promise<void> | undefined

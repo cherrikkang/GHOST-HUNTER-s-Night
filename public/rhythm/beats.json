@@ -5,7 +5,7 @@
     "artist": "Vannipat",
     "license": "http://creativecommons.org/publicdomain/zero/1.0/",
     "url": "https://freesound.org/people/Vannipat/sounds/415511/",
-    "audio": "/rhythm/beats/415511.mp3",
+    "audio": "./rhythm/beats/415511.mp3",
     "bpm": 128,
     "duration": 15.0345
   },
@@ -15,7 +15,7 @@
     "artist": "gowers",
     "license": "http://creativecommons.org/publicdomain/zero/1.0/",
     "url": "https://freesound.org/people/gowers/sounds/202537/",
-    "audio": "/rhythm/beats/202537.mp3",
+    "audio": "./rhythm/beats/202537.mp3",
     "bpm": 140,
     "duration": 6.85714
   },
@@ -25,7 +25,7 @@
     "artist": "Kevcio",
     "license": "http://creativecommons.org/publicdomain/zero/1.0/",
     "url": "https://freesound.org/people/Kevcio/sounds/263869/",
-    "audio": "/rhythm/beats/263869.mp3",
+    "audio": "./rhythm/beats/263869.mp3",
     "bpm": 160,
     "duration": 6
   },
@@ -35,7 +35,7 @@
     "artist": "MuSiCjUnK",
     "license": "http://creativecommons.org/publicdomain/zero/1.0/",
     "url": "https://freesound.org/people/MuSiCjUnK/sounds/324609/",
-    "audio": "/rhythm/beats/324609.mp3",
+    "audio": "./rhythm/beats/324609.mp3",
     "bpm": 80,
     "duration": 7.5
   },
@@ -45,7 +45,7 @@
     "artist": "c0mp0s3r",
     "license": "http://creativecommons.org/publicdomain/zero/1.0/",
     "url": "https://freesound.org/people/c0mp0s3r/sounds/178176/",
-    "audio": "/rhythm/beats/178176.mp3",
+    "audio": "./rhythm/beats/178176.mp3",
     "bpm": 105,
     "duration": 9.14286
   },
@@ -55,7 +55,7 @@
     "artist": "Kevcio",
     "license": "http://creativecommons.org/publicdomain/zero/1.0/",
     "url": "https://freesound.org/people/Kevcio/sounds/321221/",
-    "audio": "/rhythm/beats/321221.mp3",
+    "audio": "./rhythm/beats/321221.mp3",
     "bpm": 165,
     "duration": 11.6364
   },
@@ -65,7 +65,7 @@
     "artist": "Mattc90",
     "license": "http://creativecommons.org/publicdomain/zero/1.0/",
     "url": "https://freesound.org/people/Mattc90/sounds/220866/",
-    "audio": "/rhythm/beats/220866.mp3",
+    "audio": "./rhythm/beats/220866.mp3",
     "bpm": 120,
     "duration": 8
   },
@@ -75,7 +75,7 @@
     "artist": "afleetingspeck",
     "license": "http://creativecommons.org/publicdomain/zero/1.0/",
     "url": "https://freesound.org/people/afleetingspeck/sounds/168178/",
-    "audio": "/rhythm/beats/168178.mp3",
+    "audio": "./rhythm/beats/168178.mp3",
     "bpm": 120,
     "duration": 16
   }

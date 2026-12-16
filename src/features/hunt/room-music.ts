@@ -53,7 +53,7 @@ export function createRoomMusic(scene:HTMLElement,signal:AbortSignal){
   if(disposed||!context||bedroomSource)return
   try{
    const ctx=context
-   bedroomBuffer??=(async()=>{const response=await fetch('/audio/ghost-disco-my-room.wav');if(!response.ok)throw Error('bedroom audio');return ctx.decodeAudioData(await response.arrayBuffer())})().catch(error=>{bedroomBuffer=undefined;throw error})
+   bedroomBuffer??=(async()=>{const response=await fetch('./audio/ghost-disco-my-room.wav');if(!response.ok)throw Error('bedroom audio');return ctx.decodeAudioData(await response.arrayBuffer())})().catch(error=>{bedroomBuffer=undefined;throw error})
    const decoded=await bedroomBuffer;if(disposed||bedroomSource||!context)return
    bedroomSource=context.createBufferSource();bedroomGain=context.createGain();bedroomGain.gain.value=0;bedroomSource.buffer=decoded;bedroomSource.loop=true;bedroomSource.connect(bedroomGain).connect(context.destination)
    // Align the supplied room loop with the existing uninterrupted room transport.
@@ -64,7 +64,7 @@ export function createRoomMusic(scene:HTMLElement,signal:AbortSignal){
   if(disposed||!context||atticSource)return
   try{
    const ctx=context
-   atticBuffer??=(async()=>{const response=await fetch('/audio/secret-attic-lamp-on.wav');if(!response.ok)throw Error('attic audio');return ctx.decodeAudioData(await response.arrayBuffer())})().catch(error=>{atticBuffer=undefined;throw error})
+   atticBuffer??=(async()=>{const response=await fetch('./audio/secret-attic-lamp-on.wav');if(!response.ok)throw Error('attic audio');return ctx.decodeAudioData(await response.arrayBuffer())})().catch(error=>{atticBuffer=undefined;throw error})
    const decoded=await atticBuffer;if(disposed||atticSource||!context)return
    atticSource=context.createBufferSource();atticGain=context.createGain();atticGain.gain.value=0;atticSource.buffer=decoded;atticSource.loop=true;atticSource.connect(atticGain).connect(context.destination)
    // Align the supplied room loop with the existing uninterrupted room transport.
@@ -75,7 +75,7 @@ export function createRoomMusic(scene:HTMLElement,signal:AbortSignal){
   if(disposed||!context||backyardSource)return
   try{
    const ctx=context
-   backyardBuffer??=(async()=>{const response=await fetch('/audio/backyard-v3-cupcake-sneak.wav');if(!response.ok)throw Error('backyard audio');return ctx.decodeAudioData(await response.arrayBuffer())})().catch(error=>{backyardBuffer=undefined;throw error})
+   backyardBuffer??=(async()=>{const response=await fetch('./audio/backyard-v3-cupcake-sneak.wav');if(!response.ok)throw Error('backyard audio');return ctx.decodeAudioData(await response.arrayBuffer())})().catch(error=>{backyardBuffer=undefined;throw error})
    const decoded=await backyardBuffer;if(disposed||backyardSource||!context)return
    backyardSource=context.createBufferSource();backyardGain=context.createGain();backyardGain.gain.value=0;backyardSource.buffer=decoded;backyardSource.loop=true;backyardSource.connect(backyardGain).connect(context.destination)
    // Align the supplied room loop with the existing uninterrupted room transport.

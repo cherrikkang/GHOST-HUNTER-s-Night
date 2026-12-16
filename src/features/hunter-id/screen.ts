@@ -13,32 +13,32 @@ export function mountHunterId(host: HTMLElement, options: Options) {
   try { sessionStorage.removeItem('ghost-hunters-night:hunter-id:v1') } catch { /* Storage may be blocked. */ }
   host.innerHTML = `
     <section class="hunter-id-scene" role="dialog" aria-modal="true" aria-label="고스트헌터 ID 카드 발급" inert>
-      <img class="intro-room" src="/intro/room.png" alt="" width="2880" height="1800" draggable="false" />
+      <img class="intro-room" src="./intro/room.png" alt="" width="2880" height="1800" draggable="false" />
       <div class="hunter-id-layout">
         <div class="hunter-id-position"><div class="hunter-id-float"><div class="hunter-id-turn">
           <div class="hunter-id-front">
             <div class="hunter-id-card" hidden>
-              <img class="hunter-id-card-art" src="/hunter-id/card.png" width="1589" height="990" alt="LICENSED TO HUNT. Authorized to explore all haunted areas. Valid until sunrise." draggable="false" />
+              <img class="hunter-id-card-art" src="./hunter-id/card.png" width="1589" height="990" alt="LICENSED TO HUNT. Authorized to explore all haunted areas. Valid until sunrise." draggable="false" />
               <input class="hunter-id-field hunter-id-field--name" name="name" aria-label="NAME — 이름" maxlength="12" autocomplete="off" spellcheck="false" />
               <input class="hunter-id-field hunter-id-field--birth" name="birth" aria-label="BIRTH — 생일 YYYY-MM-DD" maxlength="10" inputmode="numeric" autocomplete="off" spellcheck="false" />
               <input class="hunter-id-field hunter-id-field--codename" name="codename" aria-label="CODENAME — 코드네임" maxlength="12" autocomplete="off" spellcheck="false" />
               <input class="hunter-id-field hunter-id-field--fear" name="fear" aria-label="FEAR LEVEL — 무서움 레벨 0부터 100" maxlength="3" inputmode="numeric" autocomplete="off" />
               <button class="hunter-id-photo" type="button" aria-label="사진 등록 또는 교체"><img hidden alt="등록한 헌터 사진" /></button>
             </div>
-            <img class="hunter-id-case" src="/hunter-id/case.png" width="1434" height="1097" alt="GhostHunter 카드 케이스" draggable="false" />
+            <img class="hunter-id-case" src="./hunter-id/case.png" width="1434" height="1097" alt="GhostHunter 카드 케이스" draggable="false" />
           </div>
           <div class="hunter-id-reverse" aria-hidden="true">
-            <img class="hunter-id-reverse-card" src="/hunter-id/card-back.png" width="1589" height="990" alt="" draggable="false" />
-            <img class="hunter-id-reverse-case" src="/hunter-id/case-back.png" width="1435" height="1096" alt="" draggable="false" />
+            <img class="hunter-id-reverse-card" src="./hunter-id/card-back.png" width="1589" height="990" alt="" draggable="false" />
+            <img class="hunter-id-reverse-case" src="./hunter-id/case-back.png" width="1435" height="1096" alt="" draggable="false" />
           </div>
         </div></div></div>
         <div class="hunter-id-instruction">
-          <img class="hunter-id-prompt" src="/hunter-id/prompt.png" width="388" height="59" alt="Fill out the ID card." />
-          <button class="hunter-id-finish" type="button" aria-label="Are you finished? — 작성 완료" hidden><img src="/hunter-id/finish.png" width="368" height="66" alt="" /></button>
+          <img class="hunter-id-prompt" src="./hunter-id/prompt.png" width="388" height="59" alt="Fill out the ID card." />
+          <button class="hunter-id-finish" type="button" aria-label="Are you finished? — 작성 완료" hidden><img src="./hunter-id/finish.png" width="368" height="66" alt="" /></button>
           <button class="hunter-id-edit" type="button" hidden>수정하기</button>
         </div>
         <p class="hunter-id-message" role="status" aria-live="polite"></p>
-        <button class="hunter-id-back" type="button" aria-label="Back — 메뉴로 돌아가기"><img src="/todo/back.png" width="160" height="174" alt="" draggable="false" /></button>
+        <button class="hunter-id-back" type="button" aria-label="Back — 메뉴로 돌아가기"><img src="./todo/back.png" width="160" height="174" alt="" draggable="false" /></button>
         <input class="hunter-id-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
       </div>
     </section>`

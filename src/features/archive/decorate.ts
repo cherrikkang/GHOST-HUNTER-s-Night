@@ -14,7 +14,7 @@ export function mountDecoration(stage:HTMLElement,options:{onBack:()=>void;onCam
  <div class="glue-toolbar"><button data-glue="back">사진으로 돌아가기</button><span>굵기</span><button data-glue="thin" aria-pressed="false">가늘게</button><button data-glue="normal" aria-pressed="true">보통</button><button data-glue="thick" aria-pressed="false">굵게</button><button data-glue="undo">UNDO</button><button data-glue="clear">CLEAR</button><button data-glue="save">SAVE</button></div>
  <p class="glue-hint" role="status">검지를 펴서 그리기 · 접어서 멈추기</p>
  <div class="glue-camera"><button data-glue="camera">손 인식 시작 / 재시도</button><small>사진은 고정되어 있어요. 카메라는 손 인식에만 사용해요.</small></div>
- <div class="glue-bottles">${glueColors.map((color,i)=>`<button data-glue="color-${color}" class="glue-bottle" aria-label="${names[i]} 반짝이풀" aria-pressed="${i===0}" style="--i:${i};--ink:${inks[i]}"><span><img src="/archive/glitter/${color}.png" alt="${names[i]} 반짝이풀 병" draggable="false" loading="lazy" decoding="async"></span></button>`).join('')}</div>
+ <div class="glue-bottles">${glueColors.map((color,i)=>`<button data-glue="color-${color}" class="glue-bottle" aria-label="${names[i]} 반짝이풀" aria-pressed="${i===0}" style="--i:${i};--ink:${inks[i]}"><span><img src="./archive/glitter/${color}.png" alt="${names[i]} 반짝이풀 병" draggable="false" loading="lazy" decoding="async"></span></button>`).join('')}</div>
  <button class="glue-tab" data-glue="palette" aria-label="반짝이풀 색 메뉴 펼치기">색<br>선택</button>
  <div class="glue-confirm" hidden role="dialog" aria-label="반짝이풀 모두 지우기 확인"><p>반짝이풀을 모두 지울까요?<br>원본 사진은 그대로 남아요.</p><button data-glue="confirm">모두 지우기</button><button data-glue="cancel">취소</button></div>
  <div class="glue-pointer" hidden><i></i></div>`

@@ -9,11 +9,11 @@ import type {Detection,Point,Pose} from './geometry'
 export function mountArchive(host:HTMLElement,options:{onClosed:()=>void}){
  host.innerHTML=`<section class="archive-scene" aria-label="헌터 아카이브 포토부스"><div class="archive-stage">
  <canvas class="archive-view" width="1440" height="900" aria-label="좌우 반전 카메라와 무기·프레임 미리보기"></canvas>
- <button class="archive-back" aria-label="Back — 메뉴로 돌아가기"><img src="/todo/back.png" alt="Back"></button>
- <button class="archive-arrow archive-prev" aria-label="이전 프레임"><img src="/archive/left.png" alt=""></button>
- <button class="archive-arrow archive-next" aria-label="다음 프레임"><img src="/archive/right.png" alt=""></button>
- <button class="archive-shutter" aria-label="3초 후 촬영" disabled><img src="/archive/shutter.png" alt="촬영"></button>
- <button class="archive-menu-toggle" aria-label="무기 방울 열기"><img src="/archive/weapon.png" alt="WEAPON"><span class="archive-ring"></span></button>
+ <button class="archive-back" aria-label="Back — 메뉴로 돌아가기"><img src="./todo/back.png" alt="Back"></button>
+ <button class="archive-arrow archive-prev" aria-label="이전 프레임"><img src="./archive/left.png" alt=""></button>
+ <button class="archive-arrow archive-next" aria-label="다음 프레임"><img src="./archive/right.png" alt=""></button>
+ <button class="archive-shutter" aria-label="3초 후 촬영" disabled><img src="./archive/shutter.png" alt="촬영"></button>
+ <button class="archive-menu-toggle" aria-label="무기 방울 열기"><img src="./archive/weapon.png" alt="WEAPON"><span class="archive-ring"></span></button>
  <div class="archive-bubbles" hidden>${boothWeapons.map((w,i)=>`<button class="archive-bubble" data-weapon="${w.id}" aria-label="${w.name}" style="--i:${i}"><span class="archive-bubble-float"><img src="${w.bubble??w.src}" alt=""><span class="archive-ring"></span></span></button>`).join('')}</div>
  <div class="archive-hand-choice"><span>마우스 테스트 · 장착할 손</span><button data-hand="Left" aria-pressed="false">왼손</button><button data-hand="Right" aria-pressed="true">오른손</button><button class="archive-unequip">무기 해제</button></div>
  <output class="archive-countdown" aria-live="assertive"></output><i class="archive-flash"></i>
@@ -35,7 +35,7 @@ export function mountArchive(host:HTMLElement,options:{onClosed:()=>void}){
  bubbles.forEach((b,i)=>{b.style.left=fan[i]![0]*100+'%';b.style.top=fan[i]![1]*100+'%'})
  const loadImage=(src:string)=>{if(images.has(src))return Promise.resolve();return new Promise<void>((resolve,reject)=>{const img=new Image();img.onload=()=>{images.set(src,img);resolve()};img.onerror=()=>reject(Error(src));img.src=src})}
  let loadingAssets:Promise<void>|undefined
- function loadAssets(){return loadingAssets??=Promise.all([...frames.map(f=>f.src),...boothWeapons.map(w=>w.src),'/archive/title.png','/hunt/cupcake/body.png','/hunt/cupcake/cream.png','/hunt/cupcake/angry.png'].map(loadImage)).then(()=>{assetsReady=true}).catch(e=>{loadingAssets=undefined;throw e})}
+ function loadAssets(){return loadingAssets??=Promise.all([...frames.map(f=>f.src),...boothWeapons.map(w=>w.src),'./archive/title.png','./hunt/cupcake/body.png','./hunt/cupcake/cream.png','./hunt/cupcake/angry.png'].map(loadImage)).then(()=>{assetsReady=true}).catch(e=>{loadingAssets=undefined;throw e})}
  function setMenu(open:boolean){menuOpen=open;bubbleBox.hidden=!open;menuButton.setAttribute('aria-expanded',String(open));menuSince=performance.now();dwells.Left.reset();dwells.Right.reset();host.querySelectorAll<HTMLElement>('.archive-ring').forEach(r=>r.style.setProperty('--progress','0deg'))}
  function chooseSide(side:HandSide){selectedHand=side;host.querySelectorAll<HTMLButtonElement>('[data-hand]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.hand===side)))}
  function equip(side:HandSide,id:WeaponId){if(deadline||!active||!preview.hidden)return;archivePhoto.weapons[side]=id;chooseSide(side);stage.dataset.equipped=id;message.textContent=`${side==='Left'?'왼손':'오른손'}에 ${boothWeapons.find(w=>w.id===id)!.name} 장착!`;setMenu(false);menuButton.classList.remove('selected');void menuButton.offsetWidth;menuButton.classList.add('selected')}
@@ -49,7 +49,7 @@ export function mountArchive(host:HTMLElement,options:{onClosed:()=>void}){
    if(data.type==='result'){busy=false;if(editing)editor.onHands(data.hands,video.videoWidth,video.videoHeight,performance.now());else updateHands(data.hands,performance.now())}
    if(editing&&data.type!=='result')editor.cameraStatus(data.type==='ready'?'한 손의 검지를 접었다 펴주세요. 영상은 표시되지 않아요.':message.textContent??'')
   };worker.onerror=()=>{if(token!==epoch)return;busy=false;workerReady=false;message.textContent='손 인식 오류예요. 손 인식 재시도를 눌러주세요.';q<HTMLElement>('.archive-retry-tracking').hidden=false;if(editing)editor.cameraStatus(message.textContent??'')}
-  worker.postMessage({type:'init',base:new URL('/hand-tracking/',location.href).href})
+  worker.postMessage({type:'init',base:new URL('./hand-tracking/',document.baseURI).href})
   }catch{message.textContent='이 브라우저에서는 손 인식을 시작할 수 없어요. 마우스로 선택해주세요.';if(editing)editor.cameraStatus(message.textContent)}
  }
  async function startCamera(){if(loadingCamera||!active)return;stopCamera();loadingCamera=true;const token=epoch;message.textContent='카메라 권한을 허용해주세요.';if(editing)editor.cameraStatus(message.textContent);q<HTMLElement>('.archive-retry-camera').hidden=true
@@ -99,8 +99,8 @@ export function mountArchive(host:HTMLElement,options:{onClosed:()=>void}){
   for(const side of ['Left','Right'] as HandSide[]){const p=poses[side];if(p)drawWeapon(c,side,p,now);else if(mouseTest&&archivePhoto.weapons[side])drawWeapon(c,side,{x:r.x+r.w*(side==='Left'?.27:.75),y:r.y+r.h*.68,width:r.w*.075,angle:side==='Left'?-.22:.22,tip:{x:0,y:0},seen:now,vx:0,vy:0},now)}
   c.restore()
   const image=images.get(f.src);if(image)c.drawImage(image,0,0,PHOTO_W,PHOTO_H)
-  if(frame===0){const title=images.get('/archive/title.png');if(title)c.drawImage(title,976,1342,929,106)}
-  else{const body=images.get('/hunt/cupcake/body.png'),cream=images.get('/hunt/cupcake/cream.png'),angry=images.get('/hunt/cupcake/angry.png');if(body&&cream){c.drawImage(body,302,1210,690,391);c.drawImage(cream,405,970,483,380)}if(angry)c.drawImage(angry,1918,1180,704,439)}
+  if(frame===0){const title=images.get('./archive/title.png');if(title)c.drawImage(title,976,1342,929,106)}
+  else{const body=images.get('./hunt/cupcake/body.png'),cream=images.get('./hunt/cupcake/cream.png'),angry=images.get('./hunt/cupcake/angry.png');if(body&&cream){c.drawImage(body,302,1210,690,391);c.drawImage(cream,405,970,483,380)}if(angry)c.drawImage(angry,1918,1180,704,439)}
   c.restore()
  }
  async function capture(now:number){if(capturePending||!active||!cameraReady)return;capturePending=true;deadline=0;count.textContent='';lock()

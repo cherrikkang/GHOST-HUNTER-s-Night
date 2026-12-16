@@ -30,7 +30,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   scene.insertBefore(layer,scene.querySelector('.hunt-hud'))
   const video=document.createElement('video');video.className='room-capture-video';video.muted=true;video.playsInline=true;video.setAttribute('aria-hidden','true');video.tabIndex=-1;scene.append(video)
   const cursor=document.createElement('div');cursor.className='room-capture-aim';cursor.hidden=true;cursor.setAttribute('aria-hidden','true');scene.append(cursor)
-  const image=new Image();image.src='/hunt/my-room-ghost.png'
+  const image=new Image();image.src='./hunt/my-room-ghost.png'
   let alpha:Uint8Array|undefined, assetPromise:Promise<void>|undefined
   let pausedAt:number|null=null
   let active=false,disposed=false,ghosts:Ghost[]=[],replacements:{id:string;at:number}[]=[],animationFrame=0,lastTick=0
@@ -292,7 +292,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
           else if(data.type==='result'){busy=false;if(state==='running'&&active)consumeResult(data.tip,data.timestamp)}
           else if(data.type==='error')fail()
         }
-        tracker.postMessage({type:'init',base:new URL('/hand-tracking/',location.href).href})
+        tracker.postMessage({type:'init',base:new URL('./hand-tracking/',document.baseURI).href})
       })
       if(token!==session||!active)return
       stream?.getVideoTracks().forEach(track=>track.addEventListener('ended',()=>{

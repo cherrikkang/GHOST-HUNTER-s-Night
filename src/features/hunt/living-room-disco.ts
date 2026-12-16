@@ -6,12 +6,12 @@ export function mountLivingRoomDisco(scene:HTMLElement,onPlay:()=>void=()=>{}){
  const events=new AbortController(),motion=matchMedia('(prefers-reduced-motion: reduce)')
  const root=document.createElement('div');root.className='living-disco';root.hidden=true;root.setAttribute('aria-hidden','true')
  root.innerHTML=`<canvas class="disco-light"></canvas>
-  <div class="disco-object"><img class="disco-hanger" src="/disco/ball.png" alt="" draggable="false" /><div class="disco-sphere"><canvas width="192" height="192"></canvas></div></div>
+  <div class="disco-object"><img class="disco-hanger" src="./disco/ball.png" alt="" draggable="false" /><div class="disco-sphere"><canvas width="192" height="192"></canvas></div></div>
   <div class="disco-dj"><button class="disco-dj-trigger" type="button" aria-label="디스코 리듬게임 시작"></button>
-   <img class="disco-dj-ghost" src="/disco/dj-ghost.png" width="410" height="386" alt="" draggable="false" />
-   <img class="disco-dj-booth" src="/disco/booth.png" width="580" height="405" alt="" draggable="false" />
-   <img class="disco-dj-ghost disco-dj-hand disco-dj-hand--left" src="/disco/dj-ghost.png" width="410" height="386" alt="" draggable="false" />
-   <img class="disco-dj-ghost disco-dj-hand disco-dj-hand--right" src="/disco/dj-ghost.png" width="410" height="386" alt="" draggable="false" />
+   <img class="disco-dj-ghost" src="./disco/dj-ghost.png" width="410" height="386" alt="" draggable="false" />
+   <img class="disco-dj-booth" src="./disco/booth.png" width="580" height="405" alt="" draggable="false" />
+   <img class="disco-dj-ghost disco-dj-hand disco-dj-hand--left" src="./disco/dj-ghost.png" width="410" height="386" alt="" draggable="false" />
+   <img class="disco-dj-ghost disco-dj-hand disco-dj-hand--right" src="./disco/dj-ghost.png" width="410" height="386" alt="" draggable="false" />
   </div>`
  scene.insertBefore(root,scene.querySelector('.room-capture-layer')??scene.querySelector('.hunt-hud'))
  root.querySelector('button')!.addEventListener('click',()=>{if(!discoProgress.captured)onPlay()},{signal:events.signal})

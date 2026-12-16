@@ -10,9 +10,9 @@ export function mountSideDial(hud: HTMLElement, onSelect: (action: DialAction) =
   root.dataset.open = 'true'; root.dataset.selected = 'weapon'
   const kinds: DialAction[] = ['id', 'weapon', 'hand']
   const labels = ['내 ID 카드 보기', '무기 선택', 'Catch by Hand! — 손으로 잡기 시작·종료']
-  root.innerHTML = `<div class="dial-surface" aria-hidden="true"><img src="/hunt/dial/circle.png" alt="" /></div>
-    <div class="dial-items">${kinds.map((kind, i) => `<button class="dial-item" data-kind="${kind}" type="button" aria-label="${labels[i]}" aria-pressed="${kind === 'weapon'}"><img src="/hunt/dial/${kind}.png" alt="" draggable="false" />${kind === 'hand' ? '<span class="dial-camera-state" hidden aria-label="카메라 작동 중"></span>' : ''}</button>`).join('')}</div>
-    <button class="dial-toggle" type="button" aria-label="사이드 메뉴 닫기" aria-expanded="true"><img src="/hunt/dial/close.png" alt="" /></button>
+  root.innerHTML = `<div class="dial-surface" aria-hidden="true"><img src="./hunt/dial/circle.png" alt="" /></div>
+    <div class="dial-items">${kinds.map((kind, i) => `<button class="dial-item" data-kind="${kind}" type="button" aria-label="${labels[i]}" aria-pressed="${kind === 'weapon'}"><img src="./hunt/dial/${kind}.png" alt="" draggable="false" />${kind === 'hand' ? '<span class="dial-camera-state" hidden aria-label="카메라 작동 중"></span>' : ''}</button>`).join('')}</div>
+    <button class="dial-toggle" type="button" aria-label="사이드 메뉴 닫기" aria-expanded="true"><img src="./hunt/dial/close.png" alt="" /></button>
     <p class="dial-message" role="status" aria-live="polite" hidden></p>`
   hud.append(root)
   const items = root.querySelector<HTMLElement>('.dial-items')!, buttons = [...root.querySelectorAll<HTMLButtonElement>('.dial-item')]
@@ -71,7 +71,7 @@ export function mountSideDial(hud: HTMLElement, onSelect: (action: DialAction) =
     cancel(); opened = !opened; root.dataset.open = String(opened)
     items.inert = !opened; toggle.setAttribute('aria-expanded', String(opened))
     toggle.setAttribute('aria-label', `사이드 메뉴 ${opened ? '닫기' : '열기'}`)
-    art.src = `/hunt/dial/${opened ? 'close' : 'open'}.png`; hint()
+    art.src = `./hunt/dial/${opened ? 'close' : 'open'}.png`; hint()
   }, { signal: events.signal })
   // The painted green surface blocks capture; its collapsed/off-screen part
   // has no fixed overlay over the playing area.

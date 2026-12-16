@@ -17,7 +17,7 @@ export function createYoyoLasso(layer:HTMLElement,pose:GhostPose,id:string) {
  const wind=safe({x:origin.x+25,y:origin.y+25}),control1=safe({x:origin.x-innerWidth*.28,y:origin.y-innerHeight*.33}),control2=safe({x:arrival.x-innerWidth*.17,y:arrival.y-ry*1.4})
  const ns='http://www.w3.org/2000/svg',make=(side:string)=>{const svg=document.createElementNS(ns,'svg');svg.classList.add('yoyo-lasso',`yoyo-lasso-${side}`);svg.dataset.ghostId=id;svg.setAttribute('viewBox',`0 0 ${innerWidth} ${innerHeight}`);Object.assign(svg.style,{left:'0',top:'0',width:'100%',height:'100%'});const path=document.createElementNS(ns,'path');svg.append(path);layer.append(svg);return {svg,path}}
  const back=make('back'),front=make('front'),tether=document.createElementNS(ns,'path');front.svg.append(tether)
- const bodies=Array.from({length:3},(_,i)=>{const node=document.createElement('div');node.className=`yoyo-flight-body${i?' yoyo-flight-trail':''}`;node.dataset.ghostId=id;node.innerHTML='<img src="/weapons/yoyo.png" alt="" draggable="false" />';layer.append(node);return node})
+ const bodies=Array.from({length:3},(_,i)=>{const node=document.createElement('div');node.className=`yoyo-flight-body${i?' yoyo-flight-trail':''}`;node.dataset.ghostId=id;node.innerHTML='<img src="./weapons/yoyo.png" alt="" draggable="false" />';layer.append(node);return node})
  equipped.dataset.flying='true';let disposed=false
  function sample(p:number){
   p=clamp(p,0,1)

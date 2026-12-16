@@ -23,7 +23,8 @@ export function createTwinsVoice(signal:AbortSignal){
    first.frequency.setValueAtTime(forms[0]!*.75,at);first.frequency.linearRampToValueAtTime(forms[0]!,at+duration*.45);first.frequency.linearRampToValueAtTime(forms[0]!*.85,at+duration)
    second.frequency.setValueAtTime(forms[1]!,at);second.frequency.linearRampToValueAtTime(forms[1]!*.85,at+duration)
    round.gain.value=.85;nasal.gain.value=.24
-   envelope.gain.setValueAtTime(0,at);envelope.gain.linearRampToValueAtTime(.052,at+.012);envelope.gain.setValueAtTime(.044,at+duration*.5);envelope.gain.linearRampToValueAtTime(0,at+duration)
+   // +6 dB for clearer dialogue; preserve the soft attack and release.
+   envelope.gain.setValueAtTime(0,at);envelope.gain.linearRampToValueAtTime(.104,at+.012);envelope.gain.setValueAtTime(.088,at+duration*.5);envelope.gain.linearRampToValueAtTime(0,at+duration)
    osc.connect(low);low.connect(first).connect(round).connect(envelope);low.connect(second).connect(nasal).connect(envelope);envelope.connect(context.destination)
    const voice={osc,envelope,nodes:[osc,low,first,second,round,nasal,envelope]};sounding.add(voice)
    osc.onended=()=>{voice.nodes.forEach(node=>node.disconnect());sounding.delete(voice)}

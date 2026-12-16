@@ -11,3 +11,17 @@ const old={Left:{x:.2,y:.5,seen:100,vx:0,vy:0},Right:{x:.8,y:.5,seen:100,vx:0,vy
 const crossed=associate([hand('Right',.1),hand('Left',.9)],old,200);assert.equal(crossed.Left.side,'Left');assert.equal(crossed.Right.side,'Right');assert.equal(associate([hand('Right',.2)],old,300).Left,undefined);
 assert(Math.abs(angleLerp(Math.PI-.01,-Math.PI+.01,.5)-Math.PI)<.001);
 console.log('PASS mirrored cover mapping including portrait camera, dwell thresholds/latching, crossing identities, absent hand isolation and angle wrap');
+const {outwardWeaponTransform}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const config=stripTypeScriptTypes(await fs.readFile(new URL('../src/features/archive/config.ts',import.meta.url),'utf8'));
+const {boothWeapons}=await import('data:text/javascript;base64,'+Buffer.from(config).toString('base64'));
+for(const weapon of boothWeapons){
+ // Each source image has a different working end and aspect ratio. Test both
+ // screen sides even when anatomical hands cross, including extreme wrist poses.
+ for(const aspect of [.65,1,1.4])for(const x of [500,2400])for(const wrist of [-Math.PI,-1,0,1,Math.PI]){
+  const t=outwardWeaponTransform(x,1471,wrist,weapon.grip,weapon.end,aspect);
+  const dx=(weapon.end[0]-weapon.grip[0])*t.mirror,dy=(weapon.end[1]-weapon.grip[1])*aspect;
+  const endX=dx*Math.cos(t.angle)-dy*Math.sin(t.angle),endY=dx*Math.sin(t.angle)+dy*Math.cos(t.angle);
+  assert(endX*(x<1471?-1:1)>0,weapon.id+' must face outward');assert(endY<0,weapon.id+' must face above the palm');
+ }
+}
+console.log('PASS all five working ends face outward on both screen sides at every tested wrist angle; grip stays at origin');

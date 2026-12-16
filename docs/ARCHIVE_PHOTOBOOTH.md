@@ -36,3 +36,7 @@ Countdown uses one `performance.now()` deadline (3000ms), with a single capture 
 - **Not physically verified:** actual webcam inference/accuracy, lighting, anatomical labels on target devices, rapid hand crossing and full occlusion. Automated fixtures do not claim to validate real MediaPipe recognition or its hardware performance.
 
 Restore commit before this feature: `d1369963b1628cacd6f7cf3b175179450fd94347`.
+
+## Outward weapon direction
+
+Each weapon has a normalized `end` (muzzle, horn opening, hammer head or yo-yo body) alongside its original `grip`. The shared live/capture renderer mirrors each sprite as needed and rotates its working end upwards and towards the nearest outer side of the photo. Wrist tilt is limited to ±0.22 radians to prevent inward-facing openings. Screen position determines outward direction even with crossed hands; handedness still determines which weapon is equipped. Palm position, size smoothing, original proportions and grip alignment are unchanged. The frozen photo and glitter export inherit exactly this composition.

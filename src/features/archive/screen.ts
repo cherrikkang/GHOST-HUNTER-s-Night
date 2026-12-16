@@ -3,7 +3,7 @@ import {mountDecoration} from './decorate'
 import TrackingWorker from './tracking.worker?worker'
 import {archivePhoto,boothWeapons,frames,PHOTO_W,PHOTO_H} from './config'
 import type {HandSide,WeaponId} from './config'
-import {angleLerp,associate,coverCrop,Dwell,mapPoint} from './geometry'
+import {angleLerp,associate,coverCrop,Dwell,mapPoint,outwardWeaponTransform} from './geometry'
 import type {Detection,Point,Pose} from './geometry'
 
 export function mountArchive(host:HTMLElement,options:{onClosed:()=>void}){
@@ -86,7 +86,9 @@ export function mountArchive(host:HTMLElement,options:{onClosed:()=>void}){
   const id=archivePhoto.weapons[side],w=boothWeapons.find(w=>w.id===id);if(!w)return
   const image=images.get(w.src);if(!image)return;const alpha=Math.max(0,Math.min(1,1-(now-p.seen-250)/300))*Math.min(1,(now-(p.appeared??(now-140)))/140);if(!alpha)return
   const width=p.width*w.scale,height=width*image.height/image.width
-  c.save();c.globalAlpha=alpha;c.translate(p.x,p.y);c.rotate(p.angle+w.angle);c.scale(side==='Left'?-1:1,1);c.drawImage(image,-width*w.grip[0],-height*w.grip[1],width,height);c.restore()
+  const r=frames[frame]!.window
+  const facing=outwardWeaponTransform(p.x,r.x+r.w/2,p.angle+w.angle,w.grip,w.end,image.height/image.width)
+  c.save();c.globalAlpha=alpha;c.translate(p.x,p.y);c.rotate(facing.angle);c.scale(facing.mirror,1);c.drawImage(image,-width*w.grip[0],-height*w.grip[1],width,height);c.restore()
  }
  function render(c:CanvasRenderingContext2D,w:number,h:number,now:number){
   c.save();c.setTransform(w/PHOTO_W,0,0,h/PHOTO_H,0,0);c.clearRect(0,0,PHOTO_W,PHOTO_H);const f=frames[frame]!,r=f.window

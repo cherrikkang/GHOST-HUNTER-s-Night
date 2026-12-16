@@ -10,6 +10,17 @@ export function mapPoint(p:Point,vw:number,vh:number,rect:{x:number;y:number;w:n
  return {x:rect.x+(vw-p.x*vw-crop.x)/crop.w*rect.w,y:rect.y+(p.y*vh-crop.y)/crop.h*rect.h}
 }
 export function angleLerp(a:number,b:number,k:number){return a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k}
+/** Aim the working end away from the centre of the mirrored photo, while keeping
+ * the original grip on the palm. Equipment identity remains tied to handedness. */
+export function outwardWeaponTransform(x:number,centerX:number,wristAngle:number,
+ grip:[number,number],end:[number,number],aspect:number){
+ const outward=x<centerX?-1:1
+ const dx=end[0]-grip[0],dy=(end[1]-grip[1])*aspect
+ const mirror=(dx<0?-1:1)===outward?1:-1
+ const tilt=Math.max(-.22,Math.min(.22,Math.atan2(Math.sin(wristAngle),Math.cos(wristAngle))))
+ const target=outward===-1?-Math.PI+.55+tilt:-.55+tilt
+ return {mirror,angle:target-Math.atan2(dy,dx*mirror)}
+}
 /** Label + predicted palm association. Never sort by screen x: hands can cross. */
 export function associate(detections:Detection[],old:Partial<Record<HandSide,Pose>>,now:number):Partial<Record<HandSide,Detection>>{
  const cost=(d:Detection,s:HandSide)=>{

@@ -1,0 +1,6 @@
+.horn-wave{position:absolute;inset:0;width:100%;height:100%;z-index:3;overflow:hidden;pointer-events:none!important;filter:drop-shadow(0 0 2px #baff6066)}
+.horn-wave *{pointer-events:none!important}
+/* The marker plane and art share the exact same fit, pivot and transform. */
+.first-person-weapon[data-weapon=horn] img,.first-person-weapon[data-weapon=horn] .weapon-muzzle-plane{transform:rotate(-12deg) scaleX(-1)}
+.first-person-weapon[data-weapon=horn] .weapon-muzzle-point{left:79%;top:21%}
+.first-person-weapon[data-weapon=horn] .weapon-breech-point{left:31%;top:42%}

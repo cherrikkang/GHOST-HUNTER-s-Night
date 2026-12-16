@@ -1,3 +1,5 @@
+import { createMenuSelectSound } from './select-sound'
+
 export const menuItems = [
   { id: 'hunter-id', image: 'hunter-id.png', label: 'GET YOUR HUNTER ID' },
   { id: 'weapon', image: 'weapon.png', label: 'CHOOSE YOUR WEAPON' },
@@ -11,6 +13,7 @@ export type MenuOptions = { onSelect?: (action: MenuAction) => void }
 /** Independent hooks for destinations. Unconnected actions leave the menu intact. */
 export function mountMenu(host: HTMLElement, options: MenuOptions = {}) {
   const controller = new AbortController()
+  const selectSound = createMenuSelectSound(controller.signal)
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   host.innerHTML = `
     <main class="menu" aria-label="GHOST HUNTER’s Night 메인 메뉴">
@@ -79,6 +82,7 @@ export function mountMenu(host: HTMLElement, options: MenuOptions = {}) {
     button.addEventListener('click', (event) => {
       event.stopPropagation()
       if (!ready) return
+      selectSound.play()
       const action = button.dataset.action as MenuAction
       options.onSelect?.(action)
       host.dispatchEvent(new CustomEvent<MenuAction>('menu:select', { detail: action }))

@@ -1,4 +1,5 @@
 import './styles.css'
+import { mountArchive } from './features/archive/screen'
 import { mountIntro } from './features/intro/screen'
 import { mountMenu } from './features/menu/screen'
 import { mountHunt } from './features/hunt/screen'
@@ -9,7 +10,7 @@ import { mountWeapons } from './features/weapons/screen'
 import { mountHunterId } from './features/hunter-id/screen'
 
 const app = document.querySelector<HTMLElement>('#app')!
-app.innerHTML = '<div id="menu-screen"></div><div id="intro-screen"></div><div id="hunt-screen" hidden></div><div id="todo-screen" hidden></div><div id="detector-screen" hidden></div><div id="slush-screen" hidden></div><div id="hunter-id-screen" hidden></div><div id="weapons-screen" hidden></div>'
+app.innerHTML = '<div id="menu-screen"></div><div id="intro-screen"></div><div id="hunt-screen" hidden></div><div id="todo-screen" hidden></div><div id="detector-screen" hidden></div><div id="slush-screen" hidden></div><div id="hunter-id-screen" hidden></div><div id="weapons-screen" hidden></div><div id="archive-screen" hidden></div>'
 let openingHunt = false
 let showingDetail = false
 let disposed = false
@@ -86,9 +87,15 @@ const weaponScreen=mountWeapons(document.querySelector<HTMLElement>('#weapons-sc
     openingHunt=true;await hunt.reveal();if(disposed)return;menuHost.hidden=true;openingWeapons=false
   },
 })
+let openingArchive=false
+const archive=mountArchive(document.querySelector<HTMLElement>('#archive-screen')!,{onClosed:()=>{openingArchive=false;menuHost.hidden=false;if(!disposed)menu.resume('archive')}})
 const menu = mountMenu(menuHost, {
   onSelect: async (action) => {
-    if(openingWeapons)return
+    if(openingWeapons||openingArchive)return
+    if(action==='archive'){
+      if(openingId||openingHunt)return
+      openingArchive=true;menu.suspend();await archive.open();if(!disposed&&openingArchive)menuHost.hidden=true;return
+    }
     if(action==='weapon'){
       if(openingId||openingHunt)return
       weaponOrigin='menu';openingWeapons=true;menu.suspend()
@@ -159,5 +166,6 @@ const cleanup = () => {
   slush.dispose()
   hunterId.dispose()
   weaponScreen.dispose()
+  archive.dispose()
 }
 if(import.meta.hot)import.meta.hot.dispose(cleanup)

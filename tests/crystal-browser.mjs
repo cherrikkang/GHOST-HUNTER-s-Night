@@ -20,7 +20,7 @@ try{
  await run(`(()=>{const marker=document.querySelector('.weapon-muzzle-point'),read=marker.getBoundingClientRect.bind(marker);marker.getBoundingClientRect=()=>{const r=read();window.lastHornMouth={x:r.x,y:r.y};return r}})()`);
  const before=await run("document.querySelector('.hunt-counter').textContent");
  const id=await hit();
- await wait("!!document.querySelector('.crystal-shot')");
+ await wait("!!document.querySelector('.crystal-shot')?.dataset.originX");
  assert.equal(await run("document.querySelector('.crystal-shot').querySelectorAll('ellipse').length"),3);
  assert(await run("(()=>{const e=document.querySelector('.crystal-shot'),p=window.lastHornMouth;return Math.hypot(Number(e.dataset.originX)-p.x,Number(e.dataset.originY)-p.y)<0.01})()"),'waves start at transformed opening');
  await sleep(440);
@@ -29,12 +29,12 @@ try{
  // Clicks during capture cannot re-enter this target.
  await run(`(()=>{const g=document.querySelector('.room-ghost[data-state=capturing]'),r=g.getBoundingClientRect();document.querySelector('.hunt').dispatchEvent(new MouseEvent('click',{clientX:r.x+r.width/2,clientY:r.y+r.height/2,bubbles:true}))})()`);
  await wait("document.querySelector('.crystal-shot')?.dataset.phase==='gem'");
- await sleep(550);assert.equal(await run("document.querySelector('.hunt-counter').textContent"),'1/10');assert.equal(await run("document.querySelectorAll('.crystal-shot').length"),0);
+ await sleep(550);assert.equal(await run("document.querySelector('.hunt-counter').textContent"),'1/5');assert.equal(await run("document.querySelectorAll('.crystal-shot').length"),0);
  await wait(`!document.querySelector('.room-ghost[data-ghost-id="${id}"]')`);
- assert(await run("document.querySelectorAll('.room-ghost').length>=1"),'other ghosts remain');
+ await wait("document.querySelectorAll('.room-ghost').length>=1");
  await wait("!!document.querySelector('.room-ghost[data-emerged=true][data-state=floating]')");await hit();await sleep(150);await run("document.querySelector('.hunt-next').click()");await sleep(1400);
- assert.equal(await run("document.querySelectorAll('.crystal-shot').length"),0,'exit clears effects');assert.equal(await run("document.querySelector('.hunt-counter').textContent"),'0/10','next room retains own counter');
- await run("document.querySelector('.hunt-previous').click()");await sleep(1000);assert.equal(await run("document.querySelector('.hunt-counter').textContent"),'1/10','cancelled capture does not count');
+ assert.equal(await run("document.querySelectorAll('.crystal-shot').length"),0,'exit clears effects');assert.equal(await run("document.querySelector('.hunt-counter').textContent"),'0/5','next room retains own counter');
+ await run("document.querySelector('.hunt-previous').click()");await sleep(1000);assert.equal(await run("document.querySelector('.hunt-counter').textContent"),'1/5','cancelled capture does not count');
  await wait("!!document.querySelector('.room-ghost[data-emerged=true][data-state=floating]')");await hit();await sleep(510);const picture=await cdp('Page.captureScreenshot',{format:'png'});await fs.writeFile('/tmp/crystal-shot-preview.png',Buffer.from(picture.data,'base64'));
  assert.equal(errors.length,0,JSON.stringify(errors));console.log('PASS Shotgun opening anchor, three bolts, bubble/gem phases, deferred single count, duplicate-click guard, other ghosts survive, exit cancellation and room counter preservation');
 }finally{ws?.close();chrome.kill()}

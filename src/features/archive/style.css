@@ -27,3 +27,4 @@
 @keyframes archive-float{50%{translate:0 -5px}}
 @keyframes archive-selected{50%{scale:1.2;filter:brightness(1.4)}}
 @media(prefers-reduced-motion:reduce){.archive-bubble,.archive-bubble-float{animation:none}}
+.archive-preview>div { justify-content:center; flex-wrap:wrap; padding-inline:2%; }

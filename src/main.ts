@@ -8,9 +8,10 @@ import { mountDetector } from './features/detector/screen'
 import { mountSlush } from './features/slush/screen'
 import { mountWeapons } from './features/weapons/screen'
 import { mountHunterId } from './features/hunter-id/screen'
+import { mountHunterWall } from './features/hunter-wall/screen'
 
 const app = document.querySelector<HTMLElement>('#app')!
-app.innerHTML = '<div id="menu-screen"></div><div id="intro-screen"></div><div id="hunt-screen" hidden></div><div id="todo-screen" hidden></div><div id="detector-screen" hidden></div><div id="slush-screen" hidden></div><div id="hunter-id-screen" hidden></div><div id="weapons-screen" hidden></div><div id="archive-screen" hidden></div>'
+app.innerHTML = '<div id="menu-screen"></div><div id="intro-screen"></div><div id="hunt-screen" hidden></div><div id="todo-screen" hidden></div><div id="detector-screen" hidden></div><div id="slush-screen" hidden></div><div id="hunter-id-screen" hidden></div><div id="weapons-screen" hidden></div><div id="archive-screen" hidden></div><div id="wall-screen" hidden></div>'
 let openingHunt = false
 let showingDetail = false
 let disposed = false
@@ -47,6 +48,15 @@ const detector = mountDetector(document.querySelector<HTMLElement>('#detector-sc
 const createHunt = () => mountHunt(huntHost, {
   onAction: (detail) => {
     if (detail.action === 'home') { void returnToIntro(); return }
+    if (detail.action === 'wall') {
+      if (showingDetail) return
+      showingDetail = true
+      wallOrigin = 'hunt'
+      hunt.suspend(true)
+      huntHost.hidden = true
+      wall.open()
+      return
+    }
     if (detail.action === 'weapon') {
       if (showingDetail || openingWeapons) return
       weaponOrigin = 'hunt'; openingWeapons = true; showingDetail = true; hunt.suspend(true)
@@ -69,7 +79,7 @@ const createHunt = () => mountHunt(huntHost, {
     })
   },
 })
-let hunt = createHunt()
+const hunt = createHunt()
 const menuHost = document.querySelector<HTMLElement>('#menu-screen')!
 let openingId=false
 let idOrigin:'menu'|'hunt'='menu'
@@ -88,13 +98,47 @@ const weaponScreen=mountWeapons(document.querySelector<HTMLElement>('#weapons-sc
   },
 })
 let openingArchive=false
-const archive=mountArchive(document.querySelector<HTMLElement>('#archive-screen')!,{onClosed:()=>{openingArchive=false;menuHost.hidden=false;if(!disposed)menu.resume('archive')}})
+let archiveOrigin: 'menu' | 'wall' = 'menu'
+let wallOrigin: 'menu' | 'hunt' = 'hunt'
+const wall = mountHunterWall(document.querySelector<HTMLElement>('#wall-screen')!, {
+  onBack: () => {
+    wall.hide()
+    if (wallOrigin === 'hunt') {
+      showingDetail = false
+      huntHost.hidden = false
+      hunt.resume('wall')
+    } else {
+      menuHost.hidden = false
+      menu.resume('archive')
+    }
+  },
+  onPhoto: () => {
+    if (openingArchive) return
+    openingArchive = true
+    archiveOrigin = 'wall'
+    wall.hide()
+    void archive.open()
+  },
+})
+const archive = mountArchive(document.querySelector<HTMLElement>('#archive-screen')!, {
+  onClosed: published => {
+    openingArchive = false
+    if (disposed) return
+    if (archiveOrigin === 'wall' || published) {
+      if (archiveOrigin === 'menu') wallOrigin = 'menu'
+      wall.open(published, archiveOrigin === 'wall')
+    } else {
+      menuHost.hidden = false
+      menu.resume('archive')
+    }
+  },
+})
 const menu = mountMenu(menuHost, {
   onSelect: async (action) => {
     if(openingWeapons||openingArchive)return
     if(action==='archive'){
       if(openingId||openingHunt)return
-      openingArchive=true;menu.suspend();await archive.open();if(!disposed&&openingArchive)menuHost.hidden=true;return
+      openingArchive=true;archiveOrigin='menu';menu.suspend();await archive.open();if(!disposed&&openingArchive)menuHost.hidden=true;return
     }
     if(action==='weapon'){
       if(openingId||openingHunt)return
@@ -140,11 +184,7 @@ async function returnToIntro(): Promise<void> {
   })
   await returnAnimation.finished.catch(() => undefined)
   if (disposed) return
-  // A fresh room shell makes the next hunt start in My Room, including after
-  // returning during a location crossfade. Card and to-do state stay in memory.
-  hunt.dispose()
   huntHost.hidden = true
-  hunt = createHunt()
   openingHunt = false
   menu.resetForIntro()
   menuHost.hidden = false
@@ -167,5 +207,6 @@ const cleanup = () => {
   hunterId.dispose()
   weaponScreen.dispose()
   archive.dispose()
+  wall.dispose()
 }
 if(import.meta.hot)import.meta.hot.dispose(cleanup)

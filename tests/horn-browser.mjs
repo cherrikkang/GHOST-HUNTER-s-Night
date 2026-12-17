@@ -14,26 +14,33 @@ try{
 
  const enterMenu=async()=>{await wait("!!document.querySelector('.intro-continue')");await run("document.querySelector('.intro-continue').click()");await wait("!document.querySelector('.menu-button[data-action=weapon]').disabled")};
  const equip=async id=>{await run("document.querySelector('.menu-button[data-action=weapon]').click()");await wait("document.querySelector('.weapons-scene').dataset.state==='open'");await run(`document.querySelector('.weapon-${id}').click();document.querySelector('.weapons-hunt').click()`);await wait("!document.querySelector('.hunt-hud').inert");await wait("!!document.querySelector('.room-ghost[data-emerged=true]')")};
- const hit=()=>run(`(()=>{const g=document.querySelector('.room-ghost[data-emerged=true][data-state=floating]');if(!g)throw Error('no ghost');const w=parseFloat(g.style.width),h=parseFloat(g.style.height),m=new DOMMatrix(getComputedStyle(g).transform),scene=document.querySelector('.hunt');window.hitAt=performance.now();for(let y=.15;y<.85;y+=.15)for(let x=.15;x<.85;x+=.15){const r=g.getBoundingClientRect(),dx=w*(x-.5),dy=h*(y-.5),p={x:r.left+r.width/2+m.a*dx+m.c*dy,y:r.top+r.height/2+m.b*dx+m.d*dy};scene.dispatchEvent(new MouseEvent('click',{clientX:p.x,clientY:p.y,bubbles:true}));if(g.dataset.state==='capturing')return g.dataset.ghostId}throw Error('no opaque hit')})()`);
+ const hit=(state='floating')=>run(`(()=>{const g=document.querySelector('.room-ghost[data-emerged=true][data-state=${state}]');if(!g)throw Error('no ghost');const w=parseFloat(g.style.width),h=parseFloat(g.style.height),m=new DOMMatrix(getComputedStyle(g).transform),scene=document.querySelector('.hunt');window.hitAt=performance.now();for(let y=.15;y<.85;y+=.15)for(let x=.15;x<.85;x+=.15){const r=g.getBoundingClientRect(),dx=w*(x-.5),dy=h*(y-.5),p={x:r.left+r.width/2+m.a*dx+m.c*dy,y:r.top+r.height/2+m.b*dx+m.d*dy};scene.dispatchEvent(new MouseEvent('click',{clientX:p.x,clientY:p.y,bubbles:true}));if(g.dataset.state==='capturing')return g.dataset.ghostId}throw Error('no opaque hit')})()`);
 
  await enterMenu();await equip('horn');
  await run(`(()=>{const marker=document.querySelector('.weapon-muzzle-point'),read=marker.getBoundingClientRect.bind(marker);marker.getBoundingClientRect=()=>{const r=read();window.lastHornMouth={x:r.x,y:r.y};return r}})()`);
  const before=await run("document.querySelector('.hunt-counter').textContent");
- const id=await hit();
- await wait("!!document.querySelector('.horn-wave')");
+ await wait("!!document.querySelector('.room-ghost[data-state=leaving]')");
+ await sleep(370);
+ const id=await hit('leaving');
+ await wait("!!document.querySelector('.horn-wave')?.dataset.originX");
  assert.equal(await run("document.querySelector('.horn-wave').querySelectorAll('ellipse').length"),8);
  assert(await run("(()=>{const e=document.querySelector('.horn-wave'),p=window.lastHornMouth;return Math.hypot(Number(e.dataset.originX)-p.x,Number(e.dataset.originY)-p.y)<0.01})()"),'waves start at transformed opening');
  await sleep(350);
  assert.equal(await run("document.querySelector('.horn-wave').dataset.phase"),'jelly');
  assert.equal(await run("document.querySelector('.hunt-counter').textContent"),before,'no count before finish');
+ await run("document.querySelector('.hunt-wall').click()");
+ await sleep(1400);
+ assert.equal(await run("document.querySelector('.hunt-counter').textContent"),before,'no count while the wall is open');
+ assert.equal(await run("document.querySelector('.horn-wave').dataset.phase"),'jelly','capture effect freezes with the hunt');
+ await run("document.querySelector('.wall-back').click()");
  // Clicks during capture cannot re-enter this target.
  await run(`(()=>{const g=document.querySelector('.room-ghost[data-state=capturing]'),r=g.getBoundingClientRect();document.querySelector('.hunt').dispatchEvent(new MouseEvent('click',{clientX:r.x+r.width/2,clientY:r.y+r.height/2,bubbles:true}))})()`);
  await wait("document.querySelector('.horn-wave')?.dataset.phase==='suction'");
- await sleep(550);assert.equal(await run("document.querySelector('.hunt-counter').textContent"),'1/10');assert.equal(await run("document.querySelectorAll('.horn-wave').length"),0);
+ await sleep(550);assert.equal(await run("document.querySelector('.hunt-counter').textContent"),'1/5');assert.equal(await run("document.querySelectorAll('.horn-wave').length"),0);
  await wait(`!document.querySelector('.room-ghost[data-ghost-id="${id}"]')`);
- assert(await run("document.querySelectorAll('.room-ghost').length>=1"),'other ghosts remain');
+ await wait("document.querySelectorAll('.room-ghost').length>=1");
  await wait("!!document.querySelector('.room-ghost[data-emerged=true][data-state=floating]')");await hit();await sleep(150);await run("document.querySelector('.hunt-next').click()");await sleep(1400);
- assert.equal(await run("document.querySelectorAll('.horn-wave').length"),0,'exit clears effects');assert.equal(await run("document.querySelector('.hunt-counter').textContent"),'0/10','next room retains own counter');
- await run("document.querySelector('.hunt-previous').click()");await sleep(1000);assert.equal(await run("document.querySelector('.hunt-counter').textContent"),'1/10','cancelled capture does not count');
+ assert.equal(await run("document.querySelectorAll('.horn-wave').length"),0,'exit clears effects');assert.equal(await run("document.querySelector('.hunt-counter').textContent"),'0/5','next room retains own counter');
+ await run("document.querySelector('.hunt-previous').click()");await sleep(1000);assert.equal(await run("document.querySelector('.hunt-counter').textContent"),'1/5','cancelled capture does not count');
  assert.equal(errors.length,0,JSON.stringify(errors));console.log('PASS Horn opening anchor, four rings, jelly/suction phases, deferred single count, duplicate-click guard, other ghosts survive, exit cancellation and room counter preservation');
 }finally{ws?.close();chrome.kill()}

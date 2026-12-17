@@ -15,3 +15,4 @@
 @keyframes glue-pop{0%{transform:translateY(130%);opacity:0}65%{transform:translateY(-9%);opacity:1}85%{transform:translateY(3%)}100%{transform:translateY(0);opacity:1}}
 @keyframes glue-float{50%{translate:0 -4px}}
 @media(prefers-reduced-motion:reduce){.glue-bottle,.glue-bottle>span{animation:none!important}.glue-bottles{transition:none}}
+.glue-toolbar { left:2%; right:2%; flex-wrap:wrap; }

@@ -6,3 +6,9 @@ dist/
 !.env.example
 .openai/*
 !.openai/hosting.json
+
+/server/hunter-wall/.wrangler/
+/server/hunter-wall/.dev.vars*
+
+/supabase/.branches/
+/supabase/.temp/

@@ -8,10 +8,10 @@ import type {GlueColor} from './glitter-brush'
 import {DrawingGate,indexExtended} from './index-gesture'
 type Rect={x:number;y:number;w:number;h:number}
 const names=['연두','청록','보라','핫핑크'],inks=['#b0f72f','#22d9e3','#b568f6','#ff3db5']
-export function mountDecoration(stage:HTMLElement,options:{onBack:()=>void;onCamera:()=>void}){
+export function mountDecoration(stage:HTMLElement,options:{onBack:()=>void;onCamera:()=>void;onPublish?: (render: () => Promise<Blob>) => void}){
  const root=document.createElement('section');root.className='glue-editor';root.hidden=true;root.setAttribute('aria-label','반짝이풀 사진 꾸미기')
  root.innerHTML=`<img class="glue-original" alt="촬영 당시 무기와 프레임이 합성된 원본 사진" draggable="false"><div class="glue-ink"></div>
- <div class="glue-toolbar"><button data-glue="back">사진으로 돌아가기</button><span>굵기</span><button data-glue="thin" aria-pressed="false">가늘게</button><button data-glue="normal" aria-pressed="true">보통</button><button data-glue="thick" aria-pressed="false">굵게</button><button data-glue="undo">UNDO</button><button data-glue="clear">CLEAR</button><button data-glue="save">SAVE</button></div>
+ <div class="glue-toolbar"><button data-glue="back">사진으로 돌아가기</button><span>굵기</span><button data-glue="thin" aria-pressed="false">가늘게</button><button data-glue="normal" aria-pressed="true">보통</button><button data-glue="thick" aria-pressed="false">굵게</button><button data-glue="undo">UNDO</button><button data-glue="clear">CLEAR</button><button data-glue="save">SAVE</button>${options.onPublish ? '<button data-glue="publish">ADD TO HUNTER WALL</button>' : ''}</div>
  <p class="glue-hint" role="status">검지를 펴서 그리기 · 접어서 멈추기</p>
  <div class="glue-camera"><button data-glue="camera">손 인식 시작 / 재시도</button><small>사진은 고정되어 있어요. 카메라는 손 인식에만 사용해요.</small></div>
  <div class="glue-bottles">${glueColors.map((color,i)=>`<button data-glue="color-${color}" class="glue-bottle" aria-label="${names[i]} 반짝이풀" aria-pressed="${i===0}" style="--i:${i};--ink:${inks[i]}"><span><img src="./archive/glitter/${color}.png" alt="${names[i]} 반짝이풀 병" draggable="false" loading="lazy" decoding="async"></span></button>`).join('')}</div>
@@ -42,8 +42,37 @@ export function mountDecoration(stage:HTMLElement,options:{onBack:()=>void;onCam
  function buttonAt(p:Point){return buttons.find(b=>!b.disabled&&!b.closest('[hidden]')&&!b.closest('[inert]')&&at(p,b))}
  function onPhoto(p:Point){const margin=size*.55;return p.x>=rect.x+margin&&p.x<=rect.x+rect.w-margin&&p.y>=rect.y+margin&&p.y<=rect.y+rect.h-margin&&!at(p,q('.glue-toolbar'))&&!at(p,q('.glue-camera'))&&!(menuOpen&&at(p,q('.glue-bottles')))&&!at(p,q('.glue-tab'))&&confirmation.hidden===true}
  function start(p:Point,input:'hand'|'mouse'){if(owner&&owner!==input)return;if(!owner){owner=input;brush.begin(p,size,color)}else brush.move(p);root.dataset.strokes=String(brush.strokes.length+(brush.current?1:0));status('검지를 펴서 그리기 · 접어서 멈추기')}
- async function save(){if(saving||!isOpen)return;end();saving=true;const c=document.createElement('canvas');c.width=PHOTO_W;c.height=PHOTO_H;const x=c.getContext('2d')!;x.drawImage(original,0,0,PHOTO_W,PHOTO_H);brush.draw(x)
-  const token=opening,blob=await new Promise<Blob|null>(resolve=>c.toBlob(resolve,'image/png'));saving=false;if(!blob||!isOpen||token!==opening)return;if(exportUrl)URL.revokeObjectURL(exportUrl);exportUrl=URL.createObjectURL(blob);const a=document.createElement('a');a.href=exportUrl;a.download='ghost-hunter-glitter-photo.png';a.click();root.dataset.saved=String(++savedCount);root.dataset.export=exportUrl;status('PNG 사진을 저장했어요. 계속 수정하거나 다시 저장할 수 있어요.')
+ function renderPhoto() {
+  const canvas = document.createElement('canvas')
+  canvas.width = PHOTO_W
+  canvas.height = PHOTO_H
+  const context = canvas.getContext('2d')!
+  context.drawImage(original, 0, 0, PHOTO_W, PHOTO_H)
+  brush.draw(context)
+  return new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => {
+   if (blob) resolve(blob)
+   else reject(Error('사진을 합성하지 못했어요.'))
+  }, 'image/png'))
+ }
+ async function save() {
+  if (saving || !isOpen) return
+  end(); saving = true
+  const token = opening
+  try {
+   const blob = await renderPhoto()
+   if (!isOpen || token !== opening) return
+   if (exportUrl) URL.revokeObjectURL(exportUrl)
+   exportUrl = URL.createObjectURL(blob)
+   const link = document.createElement('a')
+   link.href = exportUrl
+   link.download = 'ghost-hunter-glitter-photo.png'
+   link.click()
+   root.dataset.saved = String(++savedCount)
+   root.dataset.export = exportUrl
+   status('PNG 사진을 저장했어요. 계속 수정하거나 다시 저장할 수 있어요.')
+  } catch {
+   if (isOpen && token === opening) status('사진을 저장하지 못했어요.')
+  } finally { saving = false }
  }
  function action(id:string){if(!isOpen)return;end();rearm();
   if(id.startsWith('color-')){color=id.slice(6) as GlueColor;root.querySelectorAll<HTMLButtonElement>('.glue-bottle').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.glue===id)));palette(false)}
@@ -54,6 +83,7 @@ export function mountDecoration(stage:HTMLElement,options:{onBack:()=>void;onCam
   else if(id==='cancel')confirmation.hidden=true
   else if(id==='confirm'){brush.clear();confirmation.hidden=true;root.dataset.strokes='0'}
   else if(id==='save')void save()
+  else if(id==='publish')options.onPublish?.(renderPhoto)
   else if(id==='back'){close();options.onBack()}
   else if(id==='camera')options.onCamera()
  }

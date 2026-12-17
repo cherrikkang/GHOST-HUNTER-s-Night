@@ -1,0 +1,16 @@
+{
+  "name": "ghost-hunter-wall",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "vars": {
+    "WALL_ORIGINS": "https://cherrikkang.github.io"
+  },
+  "d1_databases": [
+    {
+      "binding": "WALL_DB",
+      "database_name": "ghost-hunter-wall",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
+}

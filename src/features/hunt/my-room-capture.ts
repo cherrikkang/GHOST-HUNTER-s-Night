@@ -9,11 +9,12 @@ import { loadout } from '../../core/loadout'
 import { createSlimeShot } from './slime-shot'
 import { createYoyoLasso } from './yoyo-lasso'
 import { getCaptureProgress, hasRoomGhosts } from './progress'
+import { ghostSettings, randomDuration } from './ghost-settings'
 import CaptureWorker from './capture.worker?worker'
 import { ghostBounds, mirroredPoint, opaqueAt, overlaps } from './capture-geometry'
 import type { Box, GhostPose, Point } from './capture-geometry'
 
-type Ghost = GhostPose & { node:HTMLDivElement; born:number; phase:number; contact:number; caught:number|null; id:string; lifecycle:'appearing'|'floating'|'capturing'|'captured'|'departing';captureStart?:number;frozen?:GhostPose;lasso?:ReturnType<typeof createYoyoLasso>; shot?:ReturnType<typeof createSlimeShot>; crystal?:ReturnType<typeof createCrystalShot>;horn?:ReturnType<typeof createHornWave>;duration:number; expires:number;captureWeapon?:string;impacted?:boolean;throwSounded?:boolean;catchSounded?:boolean }
+type Ghost = GhostPose & { node:HTMLDivElement; born:number; phase:number; contact:number; caught:number|null; id:string; lifecycle:'appearing'|'floating'|'leaving'|'capturing'|'captured'|'departing';captureStart?:number;frozen?:GhostPose;lasso?:ReturnType<typeof createYoyoLasso>; shot?:ReturnType<typeof createSlimeShot>; crystal?:ReturnType<typeof createCrystalShot>;horn?:ReturnType<typeof createHornWave>;leaveAt:number;captureWeapon?:string;impacted?:boolean;throwSounded?:boolean;catchSounded?:boolean }
 
 /** Owned by the room shell. Activation never requests camera permission. */
 export function mountMyRoomCapture(scene:HTMLElement) {
@@ -32,11 +33,13 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   const cursor=document.createElement('div');cursor.className='room-capture-aim';cursor.hidden=true;cursor.setAttribute('aria-hidden','true');scene.append(cursor)
   const image=new Image();image.src='./hunt/my-room-ghost.png'
   let alpha:Uint8Array|undefined, assetPromise:Promise<void>|undefined
-  let pausedAt:number|null=null
-  let active=false,disposed=false,ghosts:Ghost[]=[],replacements:{id:string;at:number}[]=[],animationFrame=0,lastTick=0
+  let pausedAt: number | null = null
+  let pausedTime = 0, nextSpawn = Infinity, needsLayout = false
+  let active=false,disposed=false,ghosts:Ghost[]=[],animationFrame=0,lastTick=0
+  const huntTime = (now: number) => now - pausedTime
   let state:'off'|'loading'|'running'='off',worker:Worker|undefined,stream:MediaStream|undefined
   let session=0,busy=false,lastVideoTime=-1,lastSent=0,lastResult=0,modelTimeout=0,rejectReady:((reason:Error)=>void)|undefined
-  const recent:{x:number;y:number;time:number}[]=[]
+  const recent: Point[] = []
   let aim:Point|undefined,goal:Point|undefined
   const motion=matchMedia('(prefers-reduced-motion: reduce)')
   let statusMessage=''
@@ -65,63 +68,145 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     })().catch(error=>{assetPromise=undefined;throw error})
     await assetPromise
   }
-  function reserved():Box[] {
-    return [...scene.querySelectorAll<HTMLElement>('.hunt-id,.hunt-counter,.hunt-logo,.hunt-detector,.hunt-todo,.hunt-location,.hunt-arrow,.dial-surface,.disco-dj,.disco-object')].filter(node=>!node.hidden).map(node=>{
-      const r=node.getBoundingClientRect();return {left:r.left-12,top:r.top-12,right:r.right+12,bottom:r.bottom+12}
+  function reserved(): Box[] {
+    const selector = '.hunt-hud button,.hunt-counter,.hunt-location,.hunt-clear,.dial-surface,.dial-message,.disco-dj,.disco-object,.backyard-twins button,.first-person-weapon'
+    return [...scene.querySelectorAll<HTMLElement>(selector)].flatMap(node => {
+      if (node.closest('[hidden], .dial-items[inert]')) return []
+      const rect = node.getBoundingClientRect()
+      if (!rect.width || !rect.height) return []
+      return [{ left:rect.left-12, top:rect.top-12, right:rect.right+12, bottom:rect.bottom+12 }]
     })
   }
-  function spawn(now:number) {
-    if(!active||!alpha||ghosts.length>=3||roomProgress().count>=roomProgress().target)return false
-    const avoid=reserved(),w=innerWidth,h=innerHeight
-    for(let attempt=0;attempt<500;attempt++){
-      const y=h*(.17+Math.random()*.65),depth=Math.max(0,Math.min(1,(y/h-.17)/.65))
-      const size=w*(.07+.06*depth),id=crypto.randomUUID()
-      const ghost:Ghost={id,lifecycle:'appearing',duration:900+Math.random()*300,expires:now+22000+Math.random()*11000,x:w*(.06+Math.random()*.88),y,width:size,height:size*image.naturalHeight/image.naturalWidth,rotation:(Math.random()-.5)*.28,flip:Math.random()<.5?-1:1,node:document.createElement('div'),born:now,phase:Math.random()*Math.PI*2,contact:0,caught:null}
-      const box=ghostBounds(ghost,loadout.weapon==='yoyo'?Math.max(size*.32,ghost.height*.24)+18:22)
-      if(box.left<12||box.top<12||box.right>w-12||box.bottom>h-12||avoid.some(r=>overlaps(box,r))||ghosts.some(other=>overlaps(box,ghostBounds(other,24))))continue
-      if(recent.some(p=>now-p.time<30000&&Math.hypot(p.x-ghost.x,p.y-ghost.y)<Math.min(w,h)*.16))continue
-      ghost.node.className='room-ghost';ghost.node.dataset.ghostId=id;ghost.node.dataset.state='appearing'
-      ghost.node.style.width=`${ghost.width}px`;ghost.node.style.height=`${ghost.height}px`;ghost.node.style.opacity='0'
-      ghost.node.dataset.depth=String(depth)
-      const sprite=image.cloneNode() as HTMLImageElement;sprite.alt='';sprite.draggable=false;ghost.node.append(sprite);layer.append(ghost.node);ghosts.push(ghost)
-      recent.push({x:ghost.x,y:ghost.y,time:now});if(recent.length>4)recent.shift()
-      return true
+
+  function placement(others: Ghost[], avoid: Box[], rotation: number, flip: number, avoidRecent = true) {
+    const w = innerWidth, h = innerHeight, short = Math.min(w, h)
+    let fallback: GhostPose | undefined
+    for (let attempt = 0; attempt < 180; attempt++) {
+      const depth = Math.random()
+      const y = h * (.17 + depth * .65)
+      const width = Math.min(short * .24, Math.max(92, w * (.07 + .06 * depth)))
+      const pose: GhostPose = {
+        x: w * (.08 + Math.random() * .84), y, width,
+        height: width * image.naturalHeight / image.naturalWidth, rotation, flip,
+      }
+      const margin = loadout.weapon === 'yoyo' ? Math.max(22, width * .26) : 22
+      const box = ghostBounds(pose, margin)
+      if (box.left < 12 || box.top < 12 || box.right > w - 12 || box.bottom > h - 12 ||
+          avoid.some(rect => overlaps(box, rect)) || others.some(other => overlaps(box, ghostBounds(other, 22)))) continue
+      if (!avoidRecent || !recent.some(point => Math.hypot(point.x - pose.x, point.y - pose.y) < short * .1)) return pose
+      fallback ??= pose
     }
-    return false
+    return fallback
+  }
+
+  function sizeGhost(ghost: Ghost) {
+    ghost.node.style.width = `${ghost.width}px`
+    ghost.node.style.height = `${ghost.height}px`
+  }
+
+  function spawn(now: number) {
+    const avoid = reserved()
+    const rotation = (Math.random() - .5) * .28, flip = Math.random() < .5 ? -1 : 1
+    const pose = placement(ghosts, avoid, rotation, flip)
+    if (!pose) return false
+    const ghost: Ghost = {
+      ...pose, id:crypto.randomUUID(), lifecycle:'appearing', node:document.createElement('div'),
+      born:now, leaveAt:now + ghostSettings.fadeIn + randomDuration(ghostSettings.visibleFor),
+      phase:Math.random() * Math.PI * 2, contact:0, caught:null,
+    }
+    ghost.node.className = 'room-ghost'
+    ghost.node.dataset.ghostId = ghost.id
+    ghost.node.dataset.state = 'appearing'
+    ghost.node.style.opacity = '0'
+    sizeGhost(ghost)
+    const sprite = image.cloneNode() as HTMLImageElement
+    sprite.alt = ''
+    sprite.draggable = false
+    ghost.node.append(sprite)
+    layer.append(ghost.node)
+    ghosts.push(ghost)
+    recent.push({ x:ghost.x, y:ghost.y })
+    if (recent.length > 3) recent.shift()
+    return true
+  }
+
+  function reflowGhosts() {
+    const avoid = reserved()
+    const placed = ghosts.filter(ghost => ghost.lifecycle === 'capturing' || ghost.caught !== null)
+    for (const ghost of ghosts) {
+      if (placed.includes(ghost)) continue
+      const pose = placement(placed, avoid, ghost.rotation, ghost.flip, false)
+      if (!pose) { ghost.node.remove(); continue }
+      Object.assign(ghost, pose)
+      sizeGhost(ghost)
+      placed.push(ghost)
+    }
+    ghosts = ghosts.filter(ghost => placed.includes(ghost))
+  }
+
+  function canCatch(ghost: Ghost, now: number) {
+    return ghost.caught === null && ghost.lifecycle !== 'capturing' &&
+      now >= ghost.born + ghostSettings.fadeIn && now < ghost.leaveAt + ghostSettings.departure
+  }
+
+  function paintLifetime(ghost: Ghost, now: number) {
+    const fadeIn = Math.max(0, Math.min(1, (now - ghost.born) / ghostSettings.fadeIn))
+    let opacity = fadeIn
+    if (ghost.lifecycle === 'capturing' || ghost.caught !== null) return
+    if (now >= ghost.leaveAt) {
+      const p = Math.min(1, (now - ghost.leaveAt) / ghostSettings.departure)
+      const blink = motion.matches ? 0 : .23 * Math.sin(Math.min(1, p / .73) * 2 * Math.PI) ** 2
+      opacity = (1 - blink) * Math.min(1, (1 - p) / .27)
+      if (ghost.lifecycle !== 'leaving') {
+        ghost.lifecycle = 'leaving'
+        ghost.node.dataset.state = 'leaving'
+      }
+    } else if (fadeIn === 1 && ghost.lifecycle === 'appearing') {
+      ghost.lifecycle = 'floating'
+      ghost.node.dataset.state = 'floating'
+    }
+    const emerged = String(fadeIn === 1)
+    if (ghost.node.dataset.emerged !== emerged) ghost.node.dataset.emerged = emerged
+    if (ghost.node.style.opacity !== String(opacity)) ghost.node.style.opacity = String(opacity)
   }
   function poseAt(ghost:Ghost,now:number):GhostPose {
     if(ghost.frozen)return ghost.frozen
-    const time=(now-ghost.born)/1000,t=Math.min(1,Math.max(0,(now-ghost.born)/ghost.duration))
+    const time=(now-ghost.born)/1000,t=Math.min(1,Math.max(0,(now-ghost.born)/ghostSettings.fadeIn))
     return {width:ghost.width,height:ghost.height,rotation:ghost.rotation,flip:ghost.flip,x:ghost.x+(motion.matches?0:Math.sin(time*.65+ghost.phase)*3),y:ghost.y+(motion.matches?0:8*Math.pow(1-t,2)+Math.sin(time*.8+ghost.phase)*4)}
   }
-  function catchGhost(ghost:Ghost,now:number) {
-    if(ghost.caught!==null||ghost.lifecycle==='capturing'||roomProgress().count>=roomProgress().target)return
-    if(loadout.weapon==='shotgun'){
-      if(weaponView.busy()||!weaponView.muzzle())return
-      ghost.frozen=poseAt(ghost,now);ghost.lifecycle='capturing';ghost.captureWeapon='shotgun';ghost.captureStart=now;ghost.contact=0;ghost.node.dataset.state='capturing'
-      weaponView.beginBlaster(ghost.frozen,now);ghost.crystal=createCrystalShot(scene,ghost.frozen,ghost.id,weaponView.muzzle);crystalSound.play();return
+  function catchGhost(ghost: Ghost, now: number) {
+    const { count, target } = roomProgress()
+    if (!canCatch(ghost, now) || equipped !== loadout.weapon || count >= target ||
+        ghosts.some(other => other.lifecycle === 'capturing')) return
+    if ((equipped === 'shotgun' || equipped === 'horn' || equipped === 'blaster') &&
+        (weaponView.busy() || !weaponView.muzzle())) return
+    if (equipped === 'hammer' && weaponView.busy()) return
+    ghost.node.style.opacity = '1'
+    if (!equipped) { finishCapture(ghost, now); return }
+    const frozen = poseAt(ghost, now)
+    ghost.frozen = frozen
+    ghost.lifecycle = 'capturing'
+    ghost.captureWeapon = equipped
+    ghost.captureStart = now
+    ghost.contact = 0
+    ghost.node.dataset.state = 'capturing'
+    if (equipped === 'shotgun') {
+      weaponView.beginBlaster(frozen, now)
+      ghost.crystal = createCrystalShot(scene, frozen, ghost.id, weaponView.muzzle)
+      crystalSound.play()
+    } else if (equipped === 'horn') {
+      weaponView.beginHorn(frozen, now)
+      ghost.horn = createHornWave(scene, frozen, ghost.id, weaponView.muzzle)
+      hornSound.play()
+    } else if (equipped === 'blaster') {
+      weaponView.beginBlaster(frozen, now)
+      ghost.shot = createSlimeShot(scene, frozen, ghost.id, weaponView.muzzle, weaponSounds.play)
+    } else if (equipped === 'hammer') {
+      weaponView.begin(frozen, now)
+    } else {
+      ghost.lasso = createYoyoLasso(layer, frozen, ghost.id)
+      ghost.lasso.update(0)
     }
-    if(loadout.weapon==='horn'){
-      if(weaponView.busy()||!weaponView.muzzle())return
-      ghost.frozen=poseAt(ghost,now);ghost.lifecycle='capturing';ghost.captureWeapon='horn';ghost.captureStart=now;ghost.contact=0;ghost.node.dataset.state='capturing'
-      weaponView.beginHorn(ghost.frozen,now);ghost.horn=createHornWave(scene,ghost.frozen,ghost.id,weaponView.muzzle);hornSound.play();return
-    }
-    if(loadout.weapon==='blaster'){
-      if(weaponView.busy()||!weaponView.muzzle())return
-      ghost.frozen=poseAt(ghost,now);ghost.lifecycle='capturing';ghost.captureWeapon='blaster';ghost.captureStart=now;ghost.contact=0;ghost.node.dataset.state='capturing'
-      weaponView.beginBlaster(ghost.frozen,now);ghost.shot=createSlimeShot(scene,ghost.frozen,ghost.id,weaponView.muzzle,weaponSounds.play);return
-    }
-    if(loadout.weapon==='hammer'){
-      if(weaponView.busy())return
-      ghost.frozen=poseAt(ghost,now);ghost.lifecycle='capturing';ghost.captureWeapon='hammer';ghost.captureStart=now;ghost.contact=0;ghost.node.dataset.state='capturing';weaponView.begin(ghost.frozen,now);return
-    }
-    if(loadout.weapon==='yoyo'){
-      if(ghosts.some(g=>g.lifecycle==='capturing'&&g.captureWeapon==='yoyo'))return
-      ghost.captureWeapon='yoyo'
-      ghost.frozen=poseAt(ghost,now);ghost.lifecycle='capturing';ghost.captureStart=now;ghost.contact=0;ghost.node.dataset.state='capturing'
-      ghost.lasso=createYoyoLasso(layer,ghost.frozen,ghost.id);ghost.lasso.update(0);return
-    }
-    finishCapture(ghost,now)
   }
   function finishCapture(ghost:Ghost,now:number) {
     if(ghost.caught!==null||roomProgress().count>=roomProgress().target)return
@@ -131,9 +216,18 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     ghost.caught=now;ghost.lifecycle='captured';ghost.node.dataset.state='captured';ghost.contact=0;ghost.node.classList.add('is-captured')
     roomProgress().count++
     scene.dispatchEvent(new CustomEvent('capture:success',{bubbles:true,detail:{count:roomProgress().count}}))
-    if(roomProgress().count===roomProgress().target){replacements=[];for(const other of ghosts)if(other.caught===null){other.crystal?.dispose();other.crystal=undefined;other.horn?.dispose();other.horn=undefined;other.shot?.dispose();other.shot=undefined;other.lasso?.dispose();other.lasso=undefined;other.caught=now;other.lifecycle='departing';other.node.dataset.state='departing';other.node.classList.add('is-departing')}stopTracking()}
-    else replacements.push({id:ghost.id,at:now+2000+Math.random()*2000})
-    say('유령을 잡았어요! 다른 유령에 검지를 가져가세요.')
+    if (roomProgress().count === roomProgress().target) {
+      nextSpawn = Infinity
+      for (const other of ghosts) {
+        if (other.caught !== null) continue
+        other.caught = now
+        other.lifecycle = 'departing'
+        other.node.dataset.state = 'departing'
+        other.node.classList.add('is-departing')
+      }
+      stopTracking()
+      say('이 구역의 일반 유령을 모두 잡았어요!')
+    } else say('유령을 잡았어요! 다른 유령에 검지를 가져가세요.')
   }
   function consumeResult(tip:Point|null,timestamp:number) {
     const now=performance.now();lastResult=now
@@ -145,36 +239,45 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     if(!goal)say('검지 조준점을 유령 몸체에 잠깐 대세요.')
     goal=next;if(!aim)aim={...goal};cursor.hidden=false
   }
-  function tick(now:number) {
+  function tick() {
     if(!active||disposed)return
-    if(!interaction&&equipped!==loadout.weapon){equipped=loadout.weapon;weaponView.sync();resetField()}
-    const dt=Math.min((now-lastTick)/1000,.05);lastTick=now
+    const realNow = performance.now()
+    const dt=Math.min((realNow-lastTick)/1000,.05);lastTick=realNow
     if(state==='running'){
-      if(lastResult&&now-lastResult>320){loseHand();say('손을 보여주세요. 검지 끝으로 유령에 닿아보세요.')}
+      if(lastResult&&realNow-lastResult>320){loseHand();say('손을 보여주세요. 검지 끝으로 유령에 닿아보세요.')}
       if(aim&&goal){
         const blend=1-Math.exp(-dt*20);aim.x+=(goal.x-aim.x)*blend;aim.y+=(goal.y-aim.y)*blend
         cursor.style.transform=`translate(${aim.x}px,${aim.y}px)`
       }
-      if(!busy&&worker&&video.readyState>=2&&video.currentTime!==lastVideoTime&&now-lastSent>=50){
-        busy=true;lastSent=now;lastVideoTime=video.currentTime;const token=session
+      if(!busy&&worker&&video.readyState>=2&&video.currentTime!==lastVideoTime&&realNow-lastSent>=50){
+        busy=true;lastSent=realNow;lastVideoTime=video.currentTime;const token=session
         void createImageBitmap(video).then(frame=>{
           if(token!==session||!worker){frame.close();return}
-          worker.postMessage({type:'frame',frame,timestamp:now},[frame])
+          worker.postMessage({type:'frame',frame,timestamp:realNow},[frame])
         }).catch(()=>{if(token===session)busy=false})
       }
     }
     if(interaction){cursor.hidden=true;interaction(state==='running'&&aim?aim:null);animationFrame=state==='running'?requestAnimationFrame(tick):0;return}
+    const now = huntTime(realNow)
+    if (equipped !== loadout.weapon && !ghosts.some(ghost => ghost.lifecycle === 'capturing')) {
+      equipped = loadout.weapon
+      weaponView.sync()
+    }
+    if (needsLayout) { needsLayout = false; reflowGhosts() }
     weaponView.step(now,aim,dt)
-    if(roomProgress().count>=roomProgress().target){replacements=[];for(const g of ghosts)if(g.caught===null){g.crystal?.dispose();g.crystal=undefined;g.horn?.dispose();g.horn=undefined;g.shot?.dispose();g.shot=undefined;g.lasso?.dispose();g.lasso=undefined;g.caught=now;g.lifecycle='departing';g.node.classList.add('is-departing')}if(state!=='off')stopTracking()}
     const handCanCapture=state==='running'&&!!aim&&!overMenu(aim)
     for(const ghost of ghosts){
+      if (ghost.caught !== null) {
+        if (now - ghost.caught >= 300) ghost.node.remove()
+        continue
+      }
+      if (ghost.lifecycle !== 'capturing' && now >= ghost.leaveAt + ghostSettings.departure) {
+        ghost.node.remove()
+        continue
+      }
       const pose=poseAt(ghost,now)
       ghost.node.style.transform=`translate(${pose.x-ghost.width/2}px,${pose.y-ghost.height/2}px) rotate(${ghost.rotation}rad) scaleX(${ghost.flip})`
-      const progress=Math.min(1,(now-ghost.born)/ghost.duration)
-      const opacity=String(progress),emerged=String(progress>=1)
-      if(ghost.node.style.opacity!==opacity)ghost.node.style.opacity=opacity
-      if(ghost.node.dataset.emerged!==emerged)ghost.node.dataset.emerged=emerged
-      if(progress>=1&&ghost.lifecycle==='appearing'){ghost.lifecycle='floating';ghost.node.dataset.state='floating'}
+      paintLifetime(ghost, now)
       if(ghost.lifecycle==='capturing'&&ghost.captureWeapon==='shotgun'){
         const result=ghost.crystal!.update(now-ghost.captureStart!),sprite=ghost.node.querySelector('img')!,s=result.scale,q=result.squash??0
         sprite.style.transform=`translateY(${result.bounce}px) scale(${s*(1+q)},${s*(1-q)})`;sprite.style.opacity=String(result.opacity)
@@ -215,55 +318,78 @@ export function mountMyRoomCapture(scene:HTMLElement) {
         if(progress>=1)finishCapture(ghost,now)
         continue
       }
-      if(ghost.caught===null&&now>=ghost.expires&&roomProgress().count<roomProgress().target){ghost.caught=now;ghost.lifecycle='departing';ghost.node.dataset.state='departing';ghost.node.classList.add('is-departing');replacements.push({id:ghost.id,at:now+2000+Math.random()*2000})}
-      if(ghost.caught!==null){if(now-ghost.caught>=300)ghost.node.remove();continue}
-      const touching=handCanCapture&&aim&&now-ghost.born>=ghost.duration&&alpha&&opaqueAt(aim,pose,alpha,image.naturalWidth,image.naturalHeight)
+      const touching=handCanCapture&&aim&&canCatch(ghost,now)&&alpha&&opaqueAt(aim,pose,alpha,image.naturalWidth,image.naturalHeight)
       if(touching){if(!ghost.contact)ghost.contact=now;if(now-ghost.contact>=150)catchGhost(ghost,now)}else ghost.contact=0
     }
-    ghosts=ghosts.filter(ghost=>ghost.caught===null||now-ghost.caught<300)
-    for(let i=replacements.length-1;i>=0;i--)if(now>=replacements[i]!.at){
-      if(spawn(now))replacements.splice(i,1)
-      else replacements[i]!.at=now+500
+    ghosts = ghosts.filter(ghost => ghost.node.parentNode === layer)
+    if (alpha && now >= nextSpawn && ghosts.length < ghostSettings.maxVisible) {
+      nextSpawn = now + (spawn(now) ? randomDuration(ghostSettings.spawnInterval) : ghostSettings.placementRetry)
     }
-    animationFrame=requestAnimationFrame(tick)
+    animationFrame = requestAnimationFrame(tick)
   }
-  function resetField() {
-    weaponSounds.stop();hornSound.stop();crystalSound.stop()
-    weaponView.reset()
-    ghosts.forEach(ghost=>{ghost.crystal?.dispose();ghost.crystal=undefined;ghost.horn?.dispose();ghost.horn=undefined;ghost.shot?.dispose();ghost.lasso?.dispose();ghost.node.remove()});ghosts=[];replacements=[];loseHand()
-    if(!active||!alpha||roomProgress().count>=roomProgress().target)return
-    const now=performance.now();spawn(now);for(let i=1;i<3;i++)replacements.push({id:`initial-${i}`,at:now+i*(450+Math.random()*300)});if(!ghosts.length)replacements.push({id:'initial-0',at:now+500})
-  }
-  function pause(keepCamera=false) {
-    if(!active||pausedAt!==null)return
-    weaponSounds.stop();hornSound.stop();crystalSound.stop()
-    weaponView.setVisible(false)
-    for(const g of ghosts)if((g.captureWeapon==='hammer'||g.captureWeapon==='yoyo'||g.captureWeapon==='blaster'||g.captureWeapon==='horn'||g.captureWeapon==='shotgun')&&g.lifecycle==='capturing'){g.crystal?.dispose();g.crystal=undefined;g.horn?.dispose();g.horn=undefined;g.shot?.dispose();g.shot=undefined;g.lasso?.dispose();g.lasso=undefined;g.lifecycle='floating';g.node.dataset.state='floating';g.frozen=undefined;g.captureWeapon=undefined;g.captureStart=undefined;g.impacted=false;g.throwSounded=false;g.catchSounded=false;g.node.querySelector('img')!.removeAttribute('style')}
-    pausedAt=performance.now();active=false;cancelAnimationFrame(animationFrame);animationFrame=0
-    layer.hidden=true;if(!keepCamera||state!=='running')stopTracking();else loseHand()
-  }
-  function resume() {
-    if((scene.dataset.backyardDialogue==='true'||scene.dataset.cupcakeMissionActive==='true'))return
-    if(pausedAt===null){activate();return}
-    weaponView.setVisible(true)
-    const delta=performance.now()-pausedAt;pausedAt=null
-    for(const g of ghosts){g.born+=delta;g.expires+=delta;if(g.caught!==null)g.caught+=delta;if(g.captureStart!==undefined)g.captureStart+=delta}
-    replacements.forEach(r=>{r.at+=delta});active=true;layer.hidden=false;lastTick=performance.now();animationFrame=requestAnimationFrame(tick)
-  }
-  function deactivate() {
-    weaponSounds.stop();hornSound.stop();crystalSound.stop()
-    weaponView.setVisible(false)
-    pausedAt=null;layer.hidden=false
 
-    active=false;cancelAnimationFrame(animationFrame);animationFrame=0
-    stopTracking();ghosts.forEach(ghost=>{ghost.crystal?.dispose();ghost.crystal=undefined;ghost.horn?.dispose();ghost.horn=undefined;ghost.shot?.dispose();ghost.lasso?.dispose();ghost.node.remove()});ghosts=[];replacements=[];say('')
+  function pause(keepCamera = false) {
+    if (pausedAt === null && active) {
+      pausedAt = performance.now()
+      active = false
+      cancelAnimationFrame(animationFrame)
+      animationFrame = 0
+      scene.dataset.capturePaused = 'true'
+      layer.hidden = true
+      weaponView.setVisible(false)
+      weaponSounds.stop(); hornSound.stop(); crystalSound.stop()
+    }
+    if (!keepCamera || state !== 'running') stopTracking()
+    else loseHand()
   }
+
+  function resume() {
+    if (active || disposed || document.hidden || scene.dataset.backyardDialogue === 'true' || scene.dataset.cupcakeMissionActive === 'true') return
+    if (pausedAt === null) { activate(); return }
+    const now = performance.now()
+    pausedTime += now - pausedAt
+    pausedAt = null
+    scene.dataset.capturePaused = 'false'
+    weaponView.setVisible(true)
+    layer.hidden = false
+    active = true
+    lastTick = now
+    animationFrame = requestAnimationFrame(tick)
+  }
+
+  function deactivate() {
+    weaponSounds.stop(); hornSound.stop(); crystalSound.stop()
+    weaponView.setVisible(false)
+    weaponView.reset()
+    pausedAt = null; pausedTime = 0; nextSpawn = Infinity; needsLayout = false
+    scene.dataset.capturePaused = 'false'
+    layer.hidden = false
+    active = false
+    cancelAnimationFrame(animationFrame)
+    animationFrame = 0
+    stopTracking()
+    for (const ghost of ghosts) {
+      ghost.crystal?.dispose(); ghost.horn?.dispose(); ghost.shot?.dispose(); ghost.lasso?.dispose()
+      ghost.node.remove()
+    }
+    ghosts = []
+    recent.length = 0
+    say('')
+  }
+
   function activate() {
-    if(active||disposed||(scene.dataset.backyardDialogue==='true'||scene.dataset.cupcakeMissionActive==='true'))return
+    if (active || disposed || document.hidden || scene.dataset.backyardDialogue === 'true' || scene.dataset.cupcakeMissionActive === 'true') return
+    if (pausedAt !== null) { resume(); return }
     equipped=loadout.weapon;weaponView.sync();weaponView.setVisible(true)
-    active=true;lastTick=performance.now();animationFrame=requestAnimationFrame(tick)
-    say(loadout.weapon==='yoyo'?'요요 장착! 검지로 닿거나 유령을 클릭해 올가미로 잡으세요.':'검지로 닿거나 유령을 클릭하면 잡을 수 있어요.')
-    void loadSprite().then(()=>{if(active&&!disposed)resetField()}).catch(()=>{if(active){say('유령 이미지를 불러오지 못했어요. 새로고침 후 다시 시도해주세요.')}})
+    active = true
+    lastTick = performance.now()
+    const { count, target } = roomProgress()
+    if (count < target) {
+      nextSpawn = huntTime(lastTick) + randomDuration(ghostSettings.spawnInterval)
+      say(loadout.weapon === 'yoyo' ? '요요 장착! 검지로 닿거나 유령을 클릭해 올가미로 잡으세요.' : '검지로 닿거나 유령을 클릭하면 잡을 수 있어요.')
+      void loadSprite().catch(() => { if (active) say('유령 이미지를 불러오지 못했어요. 새로고침 후 다시 시도해주세요.') })
+    } else say('이 구역의 일반 유령을 모두 잡았어요!')
+    animationFrame = requestAnimationFrame(tick)
   }
   async function startTracking() {
     if(!active||state!=='off'||(!interaction&&roomProgress().count>=roomProgress().target))return
@@ -307,21 +433,31 @@ export function mountMyRoomCapture(scene:HTMLElement) {
   }
   scene.addEventListener('pointermove',event=>{if(!active||interaction||state!=='off')return;if(overMenu({x:event.clientX,y:event.clientY})){loseHand();return}aim=goal={x:event.clientX,y:event.clientY};cursor.hidden=false;cursor.style.transform=`translate(${aim.x}px,${aim.y}px)`},{signal:events.signal})
   scene.addEventListener('pointerleave',()=>{if(state==='off')loseHand()},{signal:events.signal})
-  window.addEventListener('resize',()=>{if(active&&!interaction)resetField();else if(interaction)loseHand()},{signal:events.signal})
-  // Text changes after one capture must never delete or relocate other ghosts.
-  // Resize is the only layout change that rebuilds positions.
+  window.addEventListener('resize',()=>{needsLayout=true;loseHand()},{signal:events.signal})
   scene.addEventListener('click',event=>{
     if(!active||interaction||(scene.dataset.backyardDialogue==='true'||scene.dataset.cupcakeMissionActive==='true')||roomProgress().count>=roomProgress().target)return
-    if((event.target as Element).closest('button,.hunt-dial'))return
-    const point={x:event.clientX,y:event.clientY},now=performance.now();if(state==='off'){aim=goal=point;cursor.hidden=false;cursor.style.transform=`translate(${point.x}px,${point.y}px)`}
-    const hit=[...ghosts].reverse().find(g=>g.caught===null&&g.lifecycle!=='capturing'&&now-g.born>=g.duration&&alpha&&opaqueAt(point,poseAt(g,now),alpha,image.naturalWidth,image.naturalHeight))
+    const point={x:event.clientX,y:event.clientY}
+    if((event.target as Element).closest('button,.hunt-dial')||overMenu(point))return
+    const now=huntTime(performance.now());if(state==='off'){aim=goal=point;cursor.hidden=false;cursor.style.transform=`translate(${point.x}px,${point.y}px)`}
+    const hit=[...ghosts].reverse().find(g=>canCatch(g,now)&&alpha&&opaqueAt(point,poseAt(g,now),alpha,image.naturalWidth,image.naturalHeight))
     if(hit){event.stopPropagation();catchGhost(hit,now)}
   },{signal:events.signal})
-  document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){deactivate()}
-    else if(hasRoomGhosts(scene.dataset.locationId)&&scene.classList.contains('hunt--visible')&&!scene.closest('[hidden]')&&!scene.querySelector<HTMLElement>('.hunt-hud')?.inert){activate()}
-  },{signal:events.signal})
-  window.addEventListener('pagehide',deactivate,{signal:events.signal})
-  window.addEventListener('pageshow',event=>{if(event.persisted&&hasRoomGhosts(scene.dataset.locationId)&&!scene.closest('[hidden]')&&!scene.querySelector<HTMLElement>('.hunt-hud')?.inert)activate()},{signal:events.signal})
+  function background() {
+    if (interaction) {
+      stopTracking()
+      cancelAnimationFrame(animationFrame)
+      animationFrame = 0
+    } else pause()
+  }
+  function foreground() {
+    if (hasRoomGhosts(scene.dataset.locationId) && scene.classList.contains('hunt--visible') &&
+        !scene.closest('[hidden]') && !scene.querySelector<HTMLElement>('.hunt-hud')?.inert) resume()
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) background()
+    else foreground()
+  }, { signal:events.signal })
+  window.addEventListener('pagehide', background, { signal:events.signal })
+  window.addEventListener('pageshow', event => { if (event.persisted) foreground() }, { signal:events.signal })
   return {activate,deactivate,pause,resume,beginInteraction(callback:(point:Point|null)=>void){if(interaction){interaction=callback;return}pause(true);interaction=callback;active=true;layer.hidden=true;weaponView.setVisible(false);lastTick=performance.now();cancelAnimationFrame(animationFrame);animationFrame=state==='running'?requestAnimationFrame(tick):0},endInteraction(){if(interaction){interaction(null);interaction=undefined;active=false;cancelAnimationFrame(animationFrame);animationFrame=0}stopTracking()},startInteractionTracking(){if(interaction)void startTracking()},trackingStatus:()=>({state,message:statusMessage}),toggleTracking(){if(state==='off'){void startTracking()}else{stopTracking();say('핸드트래킹을 종료했어요. 손 아이콘을 눌러 다시 켤 수 있어요.')}},dispose(){disposed=true;deactivate();weaponView.dispose();events.abort();layer.remove();video.remove();cursor.remove()}}
 }

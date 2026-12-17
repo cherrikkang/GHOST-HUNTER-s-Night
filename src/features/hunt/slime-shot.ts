@@ -25,7 +25,7 @@ export function createSlimeShot(scene:HTMLElement,pose:GhostPose,id:string,muzzl
  splat.append(drips,splash,shine);svg.append(splat)
  const sprays=Array.from({length:9},(_,i)=>{const g=node('g');g.append(node('ellipse',{...gel,rx:3+i%3,ry:4+i%2}),node('ellipse',{cx:-1,cy:-1.5,rx:1.3,ry:1.8,fill:'#e9ffb1'}));svg.append(g);return g})
  scene.append(svg)
- let origin:Point|undefined,flightMs=300,disposed=false,impacted=false
+ let origin:Point|undefined,flightMs=300,launchedAt=0,disposed=false,impacted=false
  const aimMs=110,impactMs=480
  flight.setAttribute('visibility','hidden');splat.setAttribute('visibility','hidden');[...droplets,...sprays].forEach(g=>g.setAttribute('visibility','hidden'))
  function flightPoint(t:number){const from=origin!,bend=Math.sin(t*Math.PI)*Math.min(38,Math.abs(from.x-pose.x)*.035);return{x:from.x+(pose.x-from.x)*t,y:from.y+(pose.y-from.y)*t-bend}}
@@ -33,8 +33,8 @@ export function createSlimeShot(scene:HTMLElement,pose:GhostPose,id:string,muzzl
   update(elapsed:number){
    if(disposed)return {done:false,impact:0}
    if(elapsed<aimMs)return {done:false,impact:0}
-   if(!origin){const point=muzzle();if(!point)return {done:elapsed>1000,impact:0};origin=point;flightMs=clamp(200+Math.hypot(pose.x-origin.x,pose.y-origin.y)/Math.hypot(innerWidth,innerHeight)*230,200,400);svg.dataset.originX=String(origin.x);svg.dataset.originY=String(origin.y);svg.dataset.targetX=String(pose.x);svg.dataset.targetY=String(pose.y);svg.dataset.flightMs=String(flightMs);playSound('slimeLaunch')}
-   const t=clamp((elapsed-aimMs)/flightMs,0,1),hit=elapsed-aimMs-flightMs
+   if(!origin){const point=muzzle();if(!point)return {done:elapsed>1000,impact:0};origin=point;launchedAt=elapsed;flightMs=clamp(200+Math.hypot(pose.x-origin.x,pose.y-origin.y)/Math.hypot(innerWidth,innerHeight)*230,200,400);svg.dataset.originX=String(origin.x);svg.dataset.originY=String(origin.y);svg.dataset.targetX=String(pose.x);svg.dataset.targetY=String(pose.y);svg.dataset.flightMs=String(flightMs);playSound('slimeLaunch')}
+   const travel=elapsed-launchedAt,t=clamp(travel/flightMs,0,1),hit=travel-flightMs
    if(t<1){
     svg.dataset.phase='flight';const point=flightPoint(t),ahead=flightPoint(Math.min(1,t+.01)),angle=Math.atan2(ahead.y-point.y,ahead.x-point.x)*180/Math.PI,scale=clamp(pose.width*.15,13,30)/20*(1.35-t*.5),wobble=Math.sin(t*26)*3
     flight.setAttribute('visibility','visible');flight.setAttribute('transform',`translate(${point.x} ${point.y}) rotate(${angle}) scale(${scale})`)

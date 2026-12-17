@@ -9,17 +9,18 @@ import { mountSideDial } from './side-dial'
 import { mountMyRoomAmbient } from './my-room-ambient'
 import { mountRhythm } from './rhythm'
 import { mountLivingRoomDisco } from './living-room-disco'
-import { getCaptureProgress, hasRoomGhosts, captureDisco } from './progress'
+import { allRoomsCleared, getCaptureProgress, hasRoomGhosts, captureDisco } from './progress'
 import { huntLocations, myRoom, type HuntLocation } from './locations'
 import { mountMyRoomCapture } from './my-room-capture'
 
-export type HuntAction = 'id' | 'weapon' | 'home' | 'detector' | 'todo' | 'previous' | 'next'
+export type HuntAction = 'id' | 'weapon' | 'home' | 'detector' | 'todo' | 'wall' | 'previous' | 'next'
 export type HuntActionDetail = { action: HuntAction; locationId: string }
 export type HuntOptions = { onAction?: (detail: HuntActionDetail) => void }
 
 /** One persistent HUD; paired image layers crossfade without replacing controls. */
 export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   const controller = new AbortController()
+  const initial = getCaptureProgress(myRoom.id)
   host.innerHTML = `
     <main class="hunt" aria-label="유령 사냥 — My Room" data-location-id="my-room" data-transitioning="false">
       <img class="hunt-background is-current" data-location-id="my-room" src="${myRoom.background}" width="2880" height="1800" alt="" draggable="false" />
@@ -27,9 +28,11 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       <div class="hunt-hud" inert aria-hidden="true">
         <div class="hunt-composition">
           <button class="hunt-button hunt-logo" data-action="home" type="button" aria-label="처음 시작 장면으로 돌아가기" disabled><img src="./intro/title-ghosts.png" width="1891" height="1184" alt="Ghost Hunter’s Night!" draggable="false" /></button>
-          <output class="hunt-counter" aria-label="유령 포획 수">${getCaptureProgress(myRoom.id).count}/10</output>
+          <output class="hunt-counter" aria-label="일반 유령 포획 수">${initial.count}/${initial.target}</output>
+          <p class="hunt-clear" role="status" hidden>모든 구역의 일반 유령 포획 완료!</p>
           <button class="hunt-button hunt-detector" data-action="detector" type="button" aria-label="Ghost Detector" disabled><img src="./hunt/detector.png" width="347" height="369" alt="" draggable="false" /></button>
           <button class="hunt-button hunt-todo" data-action="todo" type="button" aria-label="To do list" disabled><img src="./hunt/todo.png" width="231" height="247" alt="" draggable="false" /></button>
+          <button class="hunt-button hunt-wall" data-action="wall" type="button" aria-label="Hunter Wall" disabled><img src="./hunter-wall/icon.png" width="239" height="183" alt="" draggable="false" /></button>
           <button class="hunt-button hunt-arrow hunt-previous" data-action="previous" type="button" aria-label="이전 장소" disabled><span class="hunt-arrow-art hunt-arrow-art--left" aria-hidden="true"></span></button>
           <div class="hunt-location" role="status" aria-live="polite" aria-atomic="true">
             <img class="hunt-location-image is-current" data-location-id="my-room" src="${myRoom.label.src}" width="${myRoom.label.width}" height="${myRoom.label.height}" alt="My Room" draggable="false" />
@@ -61,8 +64,27 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   dial.tracking(capture.trackingStatus())
   dial.setEnabled(false)
   const disco = mountLivingRoomDisco(scene,()=>{void rhythm.open()})
-  const rhythm = mountRhythm(scene,active=>{roomMusic.setGame(active);hud.inert=active;dial.setEnabled(!active);disco.game(active);if(active)capture.pause();else capture.resume()},()=>{if(captureDisco()){disco.refresh();scene.dispatchEvent(new CustomEvent('capture:success'))}})
-  scene.addEventListener('capture:success',()=>{scene.querySelector('output')!.textContent=`${getCaptureProgress(scene.dataset.locationId).count}/10`},{signal:controller.signal})
+  const rhythm = mountRhythm(scene, active => {
+    roomMusic.setGame(active)
+    if (!suspended && !disposed) {
+      hud.inert = active
+      dial.setEnabled(!active)
+      if (!active) capture.resume()
+    }
+    disco.game(active)
+    if (active) capture.pause()
+  }, () => { if (captureDisco()) disco.refresh() })
+  const counter = scene.querySelector<HTMLOutputElement>('.hunt-counter')!
+  const clear = scene.querySelector<HTMLElement>('.hunt-clear')!
+  function updateCounter() {
+    const { count, target } = getCaptureProgress(scene.dataset.locationId)
+    counter.textContent = `${count}/${target}`
+    const cleared = allRoomsCleared()
+    clear.hidden = !cleared
+    scene.dataset.cleared = String(cleared)
+  }
+  updateCounter()
+  scene.addEventListener('capture:success', updateCounter, { signal:controller.signal })
   const backgrounds = [...host.querySelectorAll<HTMLImageElement>('.hunt-background')]
   const labels = [...host.querySelectorAll<HTMLImageElement>('.hunt-location-image')]
   const buttons = [...host.querySelectorAll<HTMLButtonElement>('.hunt-button')]
@@ -170,8 +192,8 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       location = next
       scene.dataset.locationId = next.id
       roomMusic.setDialogue(false);roomMusic.setRoom(ready?next.id:'')
-      scene.querySelector('output')!.textContent=`${getCaptureProgress(next.id).count}/10`
-      scene.querySelector('output')!.setAttribute('aria-label',`${next.name} 유령 포획 수`)
+      updateCounter()
+      counter.setAttribute('aria-label', `${next.name} 일반 유령 포획 수`)
       scene.setAttribute('aria-label', `유령 사냥 — ${next.name}`)
       if (ready && hasRoomGhosts(next.id)) capture.activate()
       if (ready && next.id === 'living-room') disco.activate()
@@ -239,15 +261,6 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       action: button.dataset.action as HuntAction,
       locationId: location.id,
     }
-    capture.deactivate()
-    disco.deactivate()
-    ambient.deactivate()
-    atticRobot.deactivate()
-    atticLava.deactivate()
-    atticUfo.deactivate()
-    backyardAmbient.deactivate()
-    backyardTwins.deactivate()
-    cupcake.deactivate()
     options.onAction?.(detail)
     host.dispatchEvent(new CustomEvent<HuntActionDetail>('hunt:action', { detail }))
     if (detail.action === 'previous' || detail.action === 'next') {
@@ -260,11 +273,32 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     }
   }, { signal: controller.signal }))
 
+  function resume(focusAction: 'id' | 'weapon' | 'detector' | 'todo' | 'wall' = 'todo') {
+    if (disposed) return
+    suspended = false
+    roomMusic.setRoom(location.id)
+    if (hasRoomGhosts(location.id)) capture.resume()
+    dial.setEnabled(true)
+    if (location.id === 'living-room') disco.activate()
+    if (location.id === 'my-room') ambient.activate()
+    if (location.id === 'attic') atticRobot.activate()
+    if (location.id === 'attic') atticLava.activate()
+    if (location.id === 'attic') atticUfo.activate()
+    if (location.id === 'backyard') backyardAmbient.activate()
+    if (location.id === 'backyard') {backyardTwins.activate();cupcake.activate()}
+    hud.inert = false
+    hud.removeAttribute('aria-hidden')
+    buttons.forEach(button => { button.disabled = false })
+    if (focusAction === 'id' || focusAction === 'weapon') dial.focus(focusAction)
+    else host.querySelector<HTMLButtonElement>(`.hunt-${focusAction}`)?.focus({ preventScroll: true })
+  }
+
   return {
     suspend(preserveCamera = false) {
+      suspended = true
       roomMusic.setDialogue(false);roomMusic.setRoom('')
       dial.setEnabled(false)
-      if (preserveCamera) capture.pause(true); else capture.deactivate()
+      capture.pause(preserveCamera)
       disco.deactivate()
       ambient.deactivate()
       atticRobot.deactivate()
@@ -275,7 +309,6 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       cupcake.deactivate()
       // Freeze the last displayed location when opening a detail screen, even
       // if rapid arrow inputs have left a transition or queued moves pending.
-      suspended = true
       navigationEpoch++
       locationAnimations.forEach(animation => animation.cancel())
       locationAnimations = []
@@ -287,28 +320,16 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       hud.setAttribute('aria-hidden', 'true')
       buttons.forEach(button => { button.disabled = true })
     },
-    resume(focusAction: 'id' | 'weapon' | 'detector' | 'todo' = 'todo') {
-      if (disposed) return
-      suspended = false
-      roomMusic.setRoom(location.id)
-      if (hasRoomGhosts(location.id)) capture.resume()
-      dial.setEnabled(true)
-      if (location.id === 'living-room') disco.activate()
-      if (location.id === 'my-room') ambient.activate()
-      if (location.id === 'attic') atticRobot.activate()
-      if (location.id === 'attic') atticLava.activate()
-      if (location.id === 'attic') atticUfo.activate()
-      if (location.id === 'backyard') backyardAmbient.activate()
-      if (location.id === 'backyard') {backyardTwins.activate();cupcake.activate()}
-      hud.inert = false
-      hud.removeAttribute('aria-hidden')
-      buttons.forEach(button => { button.disabled = false })
-      if (focusAction === 'id' || focusAction === 'weapon') dial.focus(focusAction)
-      else host.querySelector<HTMLButtonElement>(`.hunt-${focusAction}`)?.focus({ preventScroll: true })
-    },
+    resume,
     reveal(): Promise<void> {
-      if (revealing) return revealing
       if (disposed) return Promise.resolve()
+      if (revealing) {
+        if (ready && suspended) {
+          host.hidden = false
+          resume()
+        }
+        return revealing
+      }
       revealing = new Promise<void>(resolve => { resolveReveal = resolve })
       const arrows = new Image()
       arrows.src = './hunt/arrows.png'

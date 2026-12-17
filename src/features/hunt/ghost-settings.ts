@@ -1,6 +1,6 @@
 /** All timing values are in milliseconds of active hunt time. */
 export const ghostSettings = {
-  target: 5,
+  target: 3,
   maxVisible: 2,
   spawnInterval: [1500, 3000],
   fadeIn: 400,

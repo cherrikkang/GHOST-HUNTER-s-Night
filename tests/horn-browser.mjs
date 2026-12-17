@@ -36,11 +36,11 @@ try{
  // Clicks during capture cannot re-enter this target.
  await run(`(()=>{const g=document.querySelector('.room-ghost[data-state=capturing]'),r=g.getBoundingClientRect();document.querySelector('.hunt').dispatchEvent(new MouseEvent('click',{clientX:r.x+r.width/2,clientY:r.y+r.height/2,bubbles:true}))})()`);
  await wait("document.querySelector('.horn-wave')?.dataset.phase==='suction'");
- await sleep(550);assert.equal(await run("document.querySelector('.hunt-counter').textContent"),'1/5');assert.equal(await run("document.querySelectorAll('.horn-wave').length"),0);
+ await sleep(550);assert.equal(await run("document.querySelector('.hunt-counter').textContent"),'1/3');assert.equal(await run("document.querySelectorAll('.horn-wave').length"),0);
  await wait(`!document.querySelector('.room-ghost[data-ghost-id="${id}"]')`);
  await wait("document.querySelectorAll('.room-ghost').length>=1");
  await wait("!!document.querySelector('.room-ghost[data-emerged=true][data-state=floating]')");await hit();await sleep(150);await run("document.querySelector('.hunt-next').click()");await sleep(1400);
- assert.equal(await run("document.querySelectorAll('.horn-wave').length"),0,'exit clears effects');assert.equal(await run("document.querySelector('.hunt-counter').textContent"),'0/5','next room retains own counter');
- await run("document.querySelector('.hunt-previous').click()");await sleep(1000);assert.equal(await run("document.querySelector('.hunt-counter').textContent"),'1/5','cancelled capture does not count');
+ assert.equal(await run("document.querySelectorAll('.horn-wave').length"),0,'exit clears effects');assert.equal(await run("document.querySelector('.hunt-counter').textContent"),'0/3','next room retains own counter');
+ await run("document.querySelector('.hunt-previous').click()");await sleep(1000);assert.equal(await run("document.querySelector('.hunt-counter').textContent"),'1/3','cancelled capture does not count');
  assert.equal(errors.length,0,JSON.stringify(errors));console.log('PASS Horn opening anchor, four rings, jelly/suction phases, deferred single count, duplicate-click guard, other ghosts survive, exit cancellation and room counter preservation');
 }finally{ws?.close();chrome.kill()}

@@ -22,18 +22,20 @@ export function mountHunterWall(host: HTMLElement, options: { onBack: () => void
         <p>같은 브라우저에서 내 사진을 관리할 수 있어요. 다른 기기를 쓰거나 브라우저 데이터를 지우면 작성자를 확인할 수 없어요.</p>
       </div>
       <dialog class="wall-dialog wall-preview" aria-label="Hunter Wall 사진 미리보기">
-        <button class="wall-close-preview" type="button" autofocus>닫기</button>
+        <div class="wall-preview-toolbar">
+          <button class="wall-download" type="button">저장하기</button>
+          <button class="wall-close-preview" type="button" autofocus>닫기</button>
+        </div>
+        <p class="wall-dialog-status" role="status" hidden></p>
         <img alt="Hunter Wall에 게시된 헌터 사진">
         <p class="wall-preview-owner" hidden>내 사진</p>
         <div class="wall-dialog-actions">
-          <button class="wall-download" type="button" hidden>사진 저장</button>
           <button class="wall-delete" type="button" hidden>사진 삭제</button>
         </div>
         <div class="wall-confirm-delete" hidden>
           <p>내 사진을 Hunter Wall에서 삭제할까요?</p>
           <div class="wall-dialog-actions"><button type="button" data-delete>삭제하기</button><button type="button" data-keep>취소</button></div>
         </div>
-        <p class="wall-dialog-status" role="status" hidden></p>
       </dialog>
     </section>`
   const q = <T extends HTMLElement>(selector: string) => host.querySelector<T>(selector)!
@@ -79,7 +81,7 @@ export function mountHunterWall(host: HTMLElement, options: { onBack: () => void
     selected = photo
     previewImage.src = photo.imageUrl
     q('.wall-preview-owner').hidden = !photo.mine
-    save.hidden = remove.hidden = !photo.mine
+    remove.hidden = !photo.mine
     confirm.hidden = true
     reportPreview('')
     dialog.showModal()
@@ -166,7 +168,7 @@ export function mountHunterWall(host: HTMLElement, options: { onBack: () => void
     downloadRequest?.abort()
     downloadRequest = undefined
     save.disabled = false
-    save.textContent = '사진 저장'
+    save.textContent = '저장하기'
   }
 
   photos.addEventListener('click', event => {
@@ -189,7 +191,7 @@ export function mountHunterWall(host: HTMLElement, options: { onBack: () => void
   closePreview.addEventListener('click', dismiss, { signal })
   save.addEventListener('click', async () => {
     const photo = selected
-    if (!photo?.mine || downloadRequest || deleting) return
+    if (!photo || downloadRequest || deleting) return
     const controller = new AbortController()
     downloadRequest = controller
     save.disabled = true
@@ -216,20 +218,20 @@ export function mountHunterWall(host: HTMLElement, options: { onBack: () => void
   }, { signal })
   remove.addEventListener('click', () => {
     if (!selected?.mine) return
-    stopDownload()
     confirm.hidden = false
-    save.hidden = remove.hidden = true
+    remove.hidden = true
     keep.focus()
   }, { signal })
   keep.addEventListener('click', () => {
     confirm.hidden = true
-    save.hidden = remove.hidden = false
+    remove.hidden = false
     remove.focus()
     reportPreview('')
   }, { signal })
   deleteButton.addEventListener('click', async () => {
     if (!selected?.mine || deleting) return
-    deleting = deleteButton.disabled = keep.disabled = closePreview.disabled = true
+    stopDownload()
+    deleting = save.disabled = deleteButton.disabled = keep.disabled = closePreview.disabled = true
     reportPreview('사진을 삭제하고 있어요…')
     try {
       await wallClient.remove(selected.id)
@@ -240,7 +242,7 @@ export function mountHunterWall(host: HTMLElement, options: { onBack: () => void
     } catch (error) {
       if (!signal.aborted) reportPreview(error instanceof Error ? error.message : '삭제하지 못했어요. 다시 시도해 주세요.')
     } finally {
-      deleting = deleteButton.disabled = keep.disabled = closePreview.disabled = false
+      deleting = save.disabled = deleteButton.disabled = keep.disabled = closePreview.disabled = false
     }
   }, { signal })
 

@@ -73,7 +73,8 @@
 .wall-dialog button:disabled { opacity:.55; cursor:default; }
 .wall-dialog-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:.6rem; }
 .wall-dialog-status { color:#ffe7ab; margin:.6rem 0 0; }
-.wall-close-preview { display:block; margin:0 0 .55rem auto; }
+.wall-preview-toolbar { display:flex; justify-content:flex-end; gap:.5rem; margin:0 0 .55rem; }
+.wall-preview .wall-dialog-status { margin:0 0 .55rem; }
 .wall-preview-owner { display:inline-block; margin:.55rem .6rem .2rem 0; color:#e0ffaa; }
 .wall-confirm-delete p { margin:.5rem 0; }
 .wall-screen [hidden],.wall-dialog [hidden] { display:none !important; }

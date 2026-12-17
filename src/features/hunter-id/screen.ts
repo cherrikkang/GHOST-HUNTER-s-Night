@@ -1,4 +1,5 @@
 import { createIdEntranceSound } from './entrance-sound'
+import { renderHunterIdPng } from './export'
 import './style.css'
 
 type Options = { onBeforeClose: () => void; onClosed: () => void }
@@ -35,7 +36,10 @@ export function mountHunterId(host: HTMLElement, options: Options) {
         <div class="hunter-id-instruction">
           <img class="hunter-id-prompt" src="./hunter-id/prompt.png" width="388" height="59" alt="Fill out the ID card." />
           <button class="hunter-id-finish" type="button" aria-label="Are you finished? — 작성 완료" hidden><img src="./hunter-id/finish.png" width="368" height="66" alt="" /></button>
-          <button class="hunter-id-edit" type="button" hidden>수정하기</button>
+          <div class="hunter-id-actions" hidden>
+            <button class="hunter-id-edit" type="button">수정하기</button>
+            <button class="hunter-id-save" type="button">PNG 저장</button>
+          </div>
         </div>
         <p class="hunter-id-message" role="status" aria-live="polite"></p>
         <button class="hunter-id-back" type="button" aria-label="Back — 메뉴로 돌아가기"><img src="./todo/back.png" width="160" height="174" alt="" draggable="false" /></button>
@@ -46,16 +50,22 @@ export function mountHunterId(host: HTMLElement, options: Options) {
   const scene=get<HTMLElement>('.hunter-id-scene'), float=get<HTMLElement>('.hunter-id-float'), turn=get<HTMLElement>('.hunter-id-turn'), card=get<HTMLElement>('.hunter-id-card')
   const photo=get<HTMLButtonElement>('.hunter-id-photo'), photoImage=get<HTMLImageElement>('.hunter-id-photo img'), file=get<HTMLInputElement>('.hunter-id-file')
   const prompt=get<HTMLElement>('.hunter-id-prompt'), finish=get<HTMLButtonElement>('.hunter-id-finish'), edit=get<HTMLButtonElement>('.hunter-id-edit'), back=get<HTMLButtonElement>('.hunter-id-back'), message=get<HTMLElement>('.hunter-id-message')
+  const actions = get<HTMLElement>('.hunter-id-actions')
+  const save = get<HTMLButtonElement>('.hunter-id-save')
+  const caseArt = get<HTMLImageElement>('.hunter-id-case')
+  const cardArt = get<HTMLImageElement>('.hunter-id-card-art')
   const inputs=[...host.querySelectorAll<HTMLInputElement>('.hunter-id-field')]
   let state:'closed'|'opening'|'open'|'closing'='closed', disposed=false, spinning=false, choosing=false, loadingPhoto=false
+  let saving = false
   let epoch=0, photoEpoch=0, fadeAnimation:Animation|undefined, slide:Animation|undefined, spin:Animation|undefined
   let delayTimer:ReturnType<typeof setTimeout>|undefined, focusTimer:ReturnType<typeof setTimeout>|undefined
   let releaseDelay:(()=>void)|undefined
   const pauseFloat=()=>float.classList.toggle('is-paused',state==='closed'||spinning||choosing||loadingPhoto||inputs.includes(document.activeElement as HTMLInputElement)||document.activeElement===photo)
   const sync=()=>{
     const filled=!!draft.photo&&inputs.every(input=>input.value.trim().length>0)
-    prompt.hidden=draft.issued||filled; finish.hidden=draft.issued||!filled; edit.hidden=!draft.issued
-    finish.disabled=spinning||state!=='open'; back.disabled=spinning||state!=='open'
+    prompt.hidden=draft.issued||filled; finish.hidden=draft.issued||!filled; actions.hidden=!draft.issued
+    edit.disabled = save.disabled = saving || state !== 'open'
+    finish.disabled=spinning||loadingPhoto||state!=='open'; back.disabled=spinning||state!=='open'
     photo.disabled=draft.issued||spinning||state!=='open'
     inputs.forEach(input=>{input.readOnly=draft.issued||spinning;input.disabled=state!=='open'})
     scene.dataset.issued=String(draft.issued);scene.dataset.spinning=String(spinning)
@@ -83,7 +93,7 @@ export function mountHunterId(host: HTMLElement, options: Options) {
     choosing=false
     const selected=file.files?.[0];if(!selected){pauseFloat();return}
     const token=++photoEpoch
-    loadingPhoto=true;pauseFloat();message.textContent=''
+    loadingPhoto=true;sync();message.textContent=''
     const url=URL.createObjectURL(selected)
     try{
       if(!['image/png','image/jpeg','image/webp'].includes(selected.type))throw Error('PNG, JPG, WebP 사진을 선택해 주세요.')
@@ -110,7 +120,7 @@ export function mountHunterId(host: HTMLElement, options: Options) {
     return ''
   }
   finish.addEventListener('click',async()=>{
-    if(state!=='open'||spinning||draft.issued)return
+    if(state!=='open'||spinning||loadingPhoto||draft.issued)return
     const error=validate();if(error){message.textContent=error;return}
     spinning=true;scene.inert=true;sync()
     spin=turn.animate([{transform:'rotateY(0deg)'},{transform:'rotateY(360deg)'}],{duration:motion.matches?0:2000,easing:'cubic-bezier(.45,0,.25,1)',fill:'both'})
@@ -120,6 +130,33 @@ export function mountHunterId(host: HTMLElement, options: Options) {
     message.textContent='발급 완료';edit.focus({preventScroll:true})
   },{signal:abort.signal})
   edit.addEventListener('click',()=>{if(spinning||state!=='open')return;draft.issued=false;message.textContent='';sync();inputs[0]!.focus({preventScroll:true})},{signal:abort.signal})
+  save.addEventListener('click', async () => {
+    if (state !== 'open' || !draft.issued || saving) return
+    const token = epoch
+    const isCurrent = () => !disposed && state === 'open' && epoch === token
+    const restoreFocus = document.activeElement === save
+    saving = true
+    sync()
+    try {
+      await photoImage.decode()
+      if (!isCurrent()) return
+      const blob = await renderHunterIdPng(caseArt, cardArt, photoImage, inputs)
+      if (!isCurrent()) return
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'ghost-hunter-id.png'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 30_000)
+      message.textContent = 'PNG 다운로드를 시작했어요.'
+    } catch {
+      if (isCurrent()) message.textContent = 'PNG를 저장하지 못했어요. 다시 시도해 주세요.'
+    } finally {
+      saving = false
+      if (!disposed) sync()
+      if (isCurrent() && restoreFocus && document.activeElement === document.body) save.focus({preventScroll:true})
+    }
+  }, {signal:abort.signal})
   const fade=async(from:number,to:number)=>{
     fadeAnimation=scene.animate([{opacity:from},{opacity:to}],{duration:motion.matches?0:300,easing:'ease-in-out',fill:'both'})
     await fadeAnimation.finished.catch(()=>undefined)

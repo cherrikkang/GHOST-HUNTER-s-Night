@@ -41,19 +41,24 @@
 .hunter-id-finish img { width:100%; height:auto; display:block; pointer-events:none; }
 .hunter-id-finish:not(:disabled):hover { filter:brightness(1.1); transform:scale(1.01); }
 .hunter-id-finish:not(:disabled):active { transform:scale(.98); }
-.hunter-id-edit { margin:0; padding:7px 14px; border:1px solid #ccbfa3; background:#e8dec4; color:#352041; font-size:14px; cursor:pointer; }
+.hunter-id-actions { position:absolute; left:50%; top:0; transform:translateX(-50%); display:flex; gap:8px; white-space:nowrap; }
+.hunter-id-actions button { margin:0; padding:7px 14px; border:1px solid #ccbfa3; background:#e8dec4; color:#352041; font-size:14px; cursor:pointer; }
+.hunter-id-actions .hunter-id-save { background:#c6ff9e; border-color:#9cce75; }
+.hunter-id-actions button:not(:disabled):hover { filter:brightness(1.1); }
+.hunter-id-actions button:disabled { cursor:default; }
 .hunter-id-message { position:absolute; left:20%; right:20%; top:94%; margin:0; text-align:center; color:#fff8dd; font-size:14px; text-shadow:0 2px 3px #000; }
 .hunter-id-back { position:absolute; left:5.9%; top:83.4%; width:5.5556%; border:0; background:transparent; padding:0; cursor:pointer; transition:filter .2s,transform .2s; }
 .hunter-id-back img { display:block; width:100%; height:auto; pointer-events:none; }
 .hunter-id-back:not(:disabled):hover { filter:brightness(1.09); transform:scale(var(--hover-scale,1.02)); }
 .hunter-id-back:not(:disabled):active { transform:scale(.98); }
-.hunter-id-back:focus-visible,.hunter-id-finish:focus-visible,.hunter-id-edit:focus-visible { outline:2px solid #c0ffdf; outline-offset:3px; }
+.hunter-id-back:focus-visible,.hunter-id-finish:focus-visible,.hunter-id-actions button:focus-visible { outline:2px solid #c0ffdf; outline-offset:3px; }
 .hunter-id-scene [hidden] { display:none !important; }
 @keyframes hunter-id-float { 0%,100% { transform:translateY(-5px); } 50% { transform:translateY(5px); } }
 @media(max-aspect-ratio:4/5) {
  .hunter-id-layout { width:100%; height:100%; aspect-ratio:auto; }
  .hunter-id-position { left:3%; top:50%; width:94%; transform:translateY(-60%); }
  .hunter-id-instruction { top:auto; bottom:20%; width:min(70vw,388px); }
+ .hunter-id-actions { top:auto; bottom:0; }
  .hunter-id-back { left:5%; top:auto; bottom:5%; width:min(15vw,12dvh); }
  .hunter-id-message { left:8%; right:8%; top:auto; bottom:12%; }
 }

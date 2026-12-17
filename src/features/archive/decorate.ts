@@ -1,8 +1,7 @@
 import './decorate.css'
 import {PHOTO_W,PHOTO_H} from './config'
-import type {HandSide} from './config'
-import {Dwell,mapPoint} from './geometry'
-import type {Detection,Point} from './geometry'
+import {Dwell,handSlots,mapPoint} from './geometry'
+import type {HandSlot,Point,TrackedHands} from './geometry'
 import {GlitterBrush,glueColors} from './glitter-brush'
 import type {GlueColor} from './glitter-brush'
 import {DrawingGate,indexExtended} from './index-gesture'
@@ -23,7 +22,7 @@ export function mountDecoration(stage:HTMLElement,options:{onBack:()=>void;onCam
  const brush=new GlitterBrush(PHOTO_W,PHOTO_H);ink.append(brush.committed,brush.live);brush.committed.className='glue-committed';brush.live.className='glue-live'
  const controller=new AbortController(),gate=new DrawingGate(),dwell=new Dwell(),buttons=[...root.querySelectorAll<HTMLButtonElement>('[data-glue]')]
  let opening=0
- let rect:Rect={x:0,y:0,w:PHOTO_W,h:PHOTO_H},color:GlueColor='lime',size=30,owner:'mouse'|'hand'|null=null,hand:HandSide|null=null,extended=false,lastHand=0,smoothed:Point|null=null,isOpen=false,menuOpen=true,exportUrl='',saving=false,openedAt=0,lastMouse=0,mouseId:number|null=null,savedCount=0
+ let rect:Rect={x:0,y:0,w:PHOTO_W,h:PHOTO_H},color:GlueColor='lime',size=30,owner:'mouse'|'hand'|null=null,hand:HandSlot|null=null,extended=false,lastHand=0,smoothed:Point|null=null,isOpen=false,menuOpen=true,exportUrl='',saving=false,openedAt=0,lastMouse=0,mouseId:number|null=null,savedCount=0
  const urls:string[]=[]
  // Crop only transparent padding, preserving the supplied PNG pixels and aspect ratio.
  for(const img of root.querySelectorAll<HTMLImageElement>('.glue-bottle img'))img.addEventListener('load',()=>{
@@ -92,9 +91,19 @@ export function mountDecoration(stage:HTMLElement,options:{onBack:()=>void;onCam
  root.addEventListener('pointermove',event=>{if(!isOpen||event.pointerType==='touch'&&mouseId===null)return;lastMouse=performance.now();const p=point(event);if(owner==='hand')return;updatePointer(p);const wasDrawing=owner==='mouse';if(wasDrawing){if(onPhoto(p))start(p,'mouse');else end()}else if(!event.buttons&&!menuOpen&&at(p,q('.glue-tab')))palette(true)},{signal:controller.signal})
  const release=()=>{if(owner==='mouse')end();mouseId=null}
  root.addEventListener('pointerup',release,{signal:controller.signal});root.addEventListener('pointercancel',release,{signal:controller.signal});root.addEventListener('lostpointercapture',release,{signal:controller.signal});root.addEventListener('pointerleave',()=>{release();pointer.hidden=true},{signal:controller.signal})
- function onHands(detections:Detection[],vw:number,vh:number,now:number){if(!isOpen)return
-  if(!hand){const first=detections.find(d=>d.score>.5&&d.points.length>=21);if(first)hand=first.side}
-  const found=detections.find(d=>d.side===hand&&d.points.length>=21)
+ function onHands(detections:TrackedHands,vw:number,vh:number,now:number){if(!isOpen)return
+  if (!hand) {
+   const first = (Object.keys(detections) as HandSlot[]).find(slot => detections[slot]!.score > .5)
+   if (first) hand = first
+  } else if (!detections[hand] && now - lastHand >= 550) {
+   const side = handSlots.Left.some(slot => slot === hand) ? 'Left' : 'Right'
+   const replacement = handSlots[side].find(slot => (detections[slot]?.score ?? 0) > .5)
+   if (replacement) {
+    lost()
+    hand = replacement
+   }
+  }
+  const found = hand ? detections[hand] : undefined
   if(!found){lost();return}lastHand=now;if(owner==='mouse'||now-lastMouse<250)return
   const next=mapPoint(found.points[8]!,vw,vh,{x:0,y:0,w:PHOTO_W,h:PHOTO_H}),k=smoothed? .76:1;smoothed=smoothed?{x:smoothed.x+(next.x-smoothed.x)*k,y:smoothed.y+(next.y-smoothed.y)*k}:next
   const p=smoothed;extended=indexExtended(found.points,extended);const target=buttonAt(p),wasDrawing=owner==='hand'

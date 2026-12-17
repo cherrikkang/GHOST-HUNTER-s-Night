@@ -4,8 +4,8 @@ import { mountWallPublish, type PublishedPhoto } from '../hunter-wall/publish'
 import TrackingWorker from './tracking.worker?worker'
 import {archivePhoto,boothWeapons,frames,PHOTO_W,PHOTO_H} from './config'
 import type {HandSide,WeaponId} from './config'
-import {angleLerp,associate,coverCrop,Dwell,mapPoint,outwardWeaponTransform} from './geometry'
-import type {Detection,Point,Pose} from './geometry'
+import {angleLerp,associate,coverCrop,Dwell,handSlots,mapPoint,outwardWeaponTransform} from './geometry'
+import type {Detection,HandSlot,Point,Pose,TrackedHands,WristTrack} from './geometry'
 
 export function mountArchive(host:HTMLElement,options:{onClosed:(published?: PublishedPhoto)=>void}){
  host.innerHTML=`<section class="archive-scene" aria-label="헌터 아카이브 포토부스"><div class="archive-stage">
@@ -25,8 +25,11 @@ export function mountArchive(host:HTMLElement,options:{onClosed:(published?: Pub
  const scene=q<HTMLElement>('.archive-scene'),stage=q<HTMLElement>('.archive-stage'),canvas=q<HTMLCanvasElement>('.archive-view'),ctx=canvas.getContext('2d')!
  const shutter=q<HTMLButtonElement>('.archive-shutter'),menuButton=q<HTMLButtonElement>('.archive-menu-toggle'),bubbleBox=q<HTMLElement>('.archive-bubbles'),message=q<HTMLElement>('.archive-message p'),preview=q<HTMLElement>('.archive-preview'),count=q<HTMLOutputElement>('.archive-countdown')
  const video=document.createElement('video');video.muted=true;video.playsInline=true
- const events=new AbortController(),images=new Map<string,HTMLImageElement>(),poses:Partial<Record<HandSide,Pose>>={},raw:Partial<Record<HandSide,Pose>>={}
- const dwells={Left:new Dwell(),Right:new Dwell()}
+ const events=new AbortController(),images=new Map<string,HTMLImageElement>()
+ const sides = ['Left', 'Right'] as const
+ const slots = sides.flatMap(side => handSlots[side].map(slot => ({ side, slot, dwell: new Dwell() })))
+ const poses: Partial<Record<HandSlot, Pose>> = {}
+ const raw: Partial<Record<HandSlot, WristTrack>> = {}
  let editing=false
  let captureId = ''
  const publish = mountWallPublish(host, photo => close(photo))
@@ -73,17 +76,24 @@ export function mountArchive(host:HTMLElement,options:{onClosed:(published?: Pub
   const token = epoch
   void video.play().catch(() => { if (active && token === epoch) void startCamera() })
  }
- function setMenu(open:boolean){menuOpen=open;bubbleBox.hidden=!open;menuButton.setAttribute('aria-expanded',String(open));menuSince=performance.now();dwells.Left.reset();dwells.Right.reset();clearRings()}
+ function setMenu(open:boolean){menuOpen=open;bubbleBox.hidden=!open;menuButton.setAttribute('aria-expanded',String(open));menuSince=performance.now();slots.forEach(({ dwell }) => dwell.reset());clearRings()}
  function chooseSide(side:HandSide){selectedHand=side;host.querySelectorAll<HTMLButtonElement>('[data-hand]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.hand===side)))}
  function equip(side:HandSide,id:WeaponId){if(deadline||!active||!preview.hidden)return;archivePhoto.weapons[side]=id;chooseSide(side);stage.dataset.equipped=id;message.textContent=`${side==='Left'?'왼손':'오른손'}에 ${boothWeapons.find(w=>w.id===id)!.name} 장착!`;setMenu(false);menuButton.classList.remove('selected');void menuButton.offsetWidth;menuButton.classList.add('selected');invalidatePreview()}
  function lock(){shutter.disabled=!cameraReady||!assetsReady||!!deadline||capturePending||!preview.hidden;arrows.forEach(b=>b.disabled=!!deadline||capturePending||!preview.hidden);menuButton.disabled=!!deadline||capturePending}
- function stopCamera(){editor.suspend();epoch++;deadline=0;capturePending=false;count.textContent='';loadingCamera=false;cameraReady=false;workerReady=false;busy=false;worker?.terminate();worker=undefined;stream?.getTracks().forEach(t=>t.stop());stream=undefined;video.pause();video.srcObject=null;delete poses.Left;delete poses.Right;delete raw.Left;delete raw.Right;dwells.Left.reset();dwells.Right.reset();clearRings();lock();invalidatePreview()}
+ function stopCamera(){editor.suspend();epoch++;deadline=0;capturePending=false;count.textContent='';loadingCamera=false;cameraReady=false;workerReady=false;busy=false;worker?.terminate();worker=undefined;stream?.getTracks().forEach(t=>t.stop());stream=undefined;video.pause();video.srcObject=null;slots.forEach(({ slot }) => { delete poses[slot]; delete raw[slot] });slots.forEach(({ dwell }) => dwell.reset());clearRings();lock();invalidatePreview()}
  function beginTracking(token:number){worker?.terminate();workerReady=false;busy=false;lastVideoTime=-1
   try{worker=new TrackingWorker();worker.onmessage=({data})=>{
    if(!active||token!==epoch)return
-   if(data.type==='ready'){workerReady=true;q<HTMLElement>('.archive-retry-tracking').hidden=true;message.textContent='양손을 보여주세요. 무기 없이도 촬영할 수 있어요.'}
+   if(data.type==='ready'){workerReady=true;q<HTMLElement>('.archive-retry-tracking').hidden=true;message.textContent='두 사람의 손을 최대 네 개까지 인식해요. 무기 없이도 촬영할 수 있어요.'}
    if(data.type==='error'){busy=false;workerReady=false;worker?.terminate();worker=undefined;message.textContent='손 인식 모델을 불러오지 못했어요. 마우스 선택과 촬영은 계속 사용할 수 있어요.';q<HTMLElement>('.archive-retry-tracking').hidden=false}
-   if(data.type==='result'){busy=false;if(publish.open)return;if(editing)editor.onHands(data.hands,video.videoWidth,video.videoHeight,performance.now());else if(preview.hidden)updateHands(data.hands,performance.now())}
+   if(data.type==='result'){
+    busy=false
+    if(publish.open||(!editing&&!preview.hidden))return
+    const now = performance.now()
+    const assigned = trackHands(data.hands, now)
+    if(editing)editor.onHands(assigned,video.videoWidth,video.videoHeight,now)
+    else updateHands(assigned,now)
+   }
    if(editing&&data.type!=='result')editor.cameraStatus(data.type==='ready'?'한 손의 검지를 접었다 펴주세요. 영상은 표시되지 않아요.':message.textContent??'')
   };worker.onerror=()=>{if(token!==epoch)return;busy=false;workerReady=false;message.textContent='손 인식 오류예요. 손 인식 재시도를 눌러주세요.';q<HTMLElement>('.archive-retry-tracking').hidden=false;if(editing)editor.cameraStatus(message.textContent??'')}
   worker.postMessage({type:'init',base:new URL('./hand-tracking/',document.baseURI).href})
@@ -93,29 +103,48 @@ export function mountArchive(host:HTMLElement,options:{onClosed:(published?: Pub
   try{if(!navigator.mediaDevices?.getUserMedia)throw Error('secure')
    const acquired=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}},audio:false})
    if(!active||token!==epoch){acquired.getTracks().forEach(t=>t.stop());return}stream=acquired;video.srcObject=acquired;await video.play();if(!active||token!==epoch)return
-   cameraReady=video.videoWidth>0;loadingCamera=false;message.textContent='카메라 연결 완료. 양손 인식 모델을 준비하고 있어요.';beginTracking(token);lock();invalidatePreview()
+   cameraReady=video.videoWidth>0;loadingCamera=false;message.textContent='카메라 연결 완료. 손 인식 모델을 준비하고 있어요.';beginTracking(token);lock();invalidatePreview()
    acquired.getVideoTracks()[0]?.addEventListener('ended',()=>{if(active&&token===epoch){stopCamera();message.textContent='카메라 연결이 끊겼어요. 재시도해주세요.';q<HTMLElement>('.archive-retry-camera').hidden=false;if(editing)editor.cameraStatus(message.textContent??'')}},{once:true})
   }catch(error){if(!active||token!==epoch)return;loadingCamera=false;cameraReady=false;const name=error instanceof DOMException?error.name:'';message.textContent=name==='NotAllowedError'?'카메라 권한이 거부되었어요. 주소창의 카메라 권한을 허용한 뒤 재시도해주세요.':name==='NotFoundError'?'카메라를 찾지 못했어요. 연결한 뒤 재시도해주세요.':'카메라를 열 수 없어요. 다른 앱의 사용 여부와 HTTPS 연결을 확인한 뒤 재시도해주세요.';q<HTMLElement>('.archive-retry-camera').hidden=false;if(editing)editor.cameraStatus(message.textContent??'');lock()}
  }
- function updateHands(hands:Detection[],now:number){
-  const assigned=associate(hands,raw,now),rect=frames[frame]!.window
-  for(const side of ['Left','Right'] as HandSide[]){const hand=assigned[side];if(!hand)continue;const ps=hand.points;if(ps.length<21)continue
+ function trackHands(hands: Detection[], now: number): TrackedHands {
+  const assigned = associate(hands, raw, now)
+  for (const { slot } of slots) {
+   const wrist = assigned[slot]?.points[0]
+   if (!wrist) continue
+   const old = raw[slot]
+   const previous = old && now - old.seen < 550 ? old : undefined
+   const dt = previous ? Math.max(1, now - previous.seen) : 1
+   raw[slot] = {
+    x: wrist.x, y: wrist.y, seen: now,
+    vx: previous ? (wrist.x - previous.x) / dt : 0,
+    vy: previous ? (wrist.y - previous.y) / dt : 0,
+   }
+  }
+  return assigned
+ }
+ function updateHands(assigned: TrackedHands, now: number) {
+  const rect = frames[frame]!.window
+  for (const { slot } of slots) {
+   const ps = assigned[slot]?.points
+   if (!ps) continue
    const palm={x:(ps[0]!.x+ps[5]!.x+ps[9]!.x+ps[17]!.x)/4,y:(ps[0]!.y+ps[5]!.y+ps[9]!.y+ps[17]!.y)/4}
-   const previous=raw[side],dt=previous?Math.max(1,now-previous.seen):1
-   raw[side]={x:ps[0]!.x,y:ps[0]!.y,seen:now,width:0,angle:0,tip:ps[8]!,vx:previous?(ps[0]!.x-previous.x)/dt:0,vy:previous?(ps[0]!.y-previous.y)/dt:0}
    const center=mapPoint(palm,video.videoWidth,video.videoHeight,rect),wrist=mapPoint(ps[0]!,video.videoWidth,video.videoHeight,rect),middle=mapPoint(ps[9]!,video.videoWidth,video.videoHeight,rect),a=mapPoint(ps[5]!,video.videoWidth,video.videoHeight,rect),b=mapPoint(ps[17]!,video.videoWidth,video.videoHeight,rect)
-   const width=Math.max(22,Math.min(rect.w*.29,Math.hypot(a.x-b.x,a.y-b.y))),angle=Math.atan2(middle.y-wrist.y,middle.x-wrist.x)+Math.PI/2,tip=mapPoint(ps[8]!,video.videoWidth,video.videoHeight,rect),old=poses[side]
+   const width=Math.max(22,Math.min(rect.w*.29,Math.hypot(a.x-b.x,a.y-b.y))),angle=Math.atan2(middle.y-wrist.y,middle.x-wrist.x)+Math.PI/2,tip=mapPoint(ps[8]!,video.videoWidth,video.videoHeight,rect),old=poses[slot]
    const k=old&&now-old.seen<350?1-Math.exp(-(now-old.seen)/45):1,sk=old&&now-old.seen<350?1-Math.exp(-(now-old.seen)/110):1
-   poses[side]={x:old?old.x+(center.x-old.x)*k:center.x,y:old?old.y+(center.y-old.y)*k:center.y,angle:old?angleLerp(old.angle,angle,k):angle,width:old?old.width+(width-old.width)*sk:width,tip,seen:now,vx:0,vy:0,appeared:!old||now-old.seen>400?now:old.appeared}
+   poses[slot]={x:old?old.x+(center.x-old.x)*k:center.x,y:old?old.y+(center.y-old.y)*k:center.y,angle:old?angleLerp(old.angle,angle,k):angle,width:old?old.width+(width-old.width)*sk:width,tip,seen:now,vx:0,vy:0,appeared:!old||now-old.seen>400?now:old.appeared}
   }
  }
  function hit(point:Point,button:HTMLElement){const sr=stage.getBoundingClientRect(),r=button.getBoundingClientRect(),x=sr.x+point.x/PHOTO_W*sr.width,y=sr.y+point.y/PHOTO_H*sr.height;return Math.hypot((x-(r.x+r.width/2))/(r.width/2),(y-(r.y+r.height/2))/(r.height/2))<=1}
  function dwell(now:number){if(deadline||capturePending||!preview.hidden)return
   progress.clear()
-  for(const side of ['Left','Right'] as HandSide[]){const p=poses[side];if(!p||now-p.seen>160){dwells[side].reset();continue}
+  for(const { side, slot, dwell } of slots){const p=poses[slot];if(!p||now-p.seen>160){dwell.reset();continue}
    let target:HTMLButtonElement|undefined;if(menuOpen&&now-menuSince>550)target=bubbles.find(b=>hit(p.tip,b));else if(!menuOpen&&now-menuSince>450&&hit(p.tip,menuButton))target=menuButton
-   const id=target?.dataset.weapon??(target?'open':''),d=dwells[side].update(id,now,menuOpen?500:400)
-   if (target) progress.set(rings.get(target)!, d.progress * 360)
+   const id=target?.dataset.weapon??(target?'open':''),d=dwell.update(id,now,menuOpen?500:400)
+   if (target) {
+    const ring = rings.get(target)!
+    progress.set(ring, Math.max(progress.get(ring) ?? 0, d.progress * 360))
+   }
    if(d.fire){if(id==='open'){chooseSide(side);setMenu(true)}else equip(side,id as WeaponId);return}
   }
   for (const ring of litRings.keys()) {
@@ -142,7 +171,16 @@ export function mountArchive(host:HTMLElement,options:{onClosed:(published?: Pub
   c.save();c.beginPath();c.rect(r.x,r.y,r.w,r.h);c.clip()
   if(cameraReady&&video.readyState>=2){const crop=coverCrop(video.videoWidth,video.videoHeight,r.w,r.h);c.save();c.translate(r.x+r.w,r.y);c.scale(-1,1);c.drawImage(video,crop.x,crop.y,crop.w,crop.h,0,0,r.w,r.h);c.restore()}
   else{c.fillStyle='#1a2933';c.fillRect(r.x,r.y,r.w,r.h)}
-  for(const side of ['Left','Right'] as HandSide[]){const p=poses[side];if(p)drawWeapon(c,side,p,now);else if(mouseTest&&archivePhoto.weapons[side])drawWeapon(c,side,{x:r.x+r.w*(side==='Left'?.27:.75),y:r.y+r.h*.68,width:r.w*.075,angle:side==='Left'?-.22:.22,tip:{x:0,y:0},seen:now,vx:0,vy:0},now)}
+  for (const side of sides) {
+   for (const slot of handSlots[side]) {
+    const pose = poses[slot]
+    if (!pose || now - pose.seen >= 550) continue
+    drawWeapon(c, side, pose, now)
+   }
+   if (mouseTest && archivePhoto.weapons[side] && handSlots[side].every(slot => !poses[slot])) {
+    drawWeapon(c,side,{x:r.x+r.w*(side==='Left'?.27:.75),y:r.y+r.h*.68,width:r.w*.075,angle:side==='Left'?-.22:.22,tip:{x:0,y:0},seen:now,vx:0,vy:0},now)
+   }
+  }
   c.restore()
   const image=images.get(f.src);if(image)c.drawImage(image,0,0,PHOTO_W,PHOTO_H)
   if(frame===0){const title=images.get('./archive/title.png');if(title)c.drawImage(title,976,1342,929,106)}
@@ -166,7 +204,7 @@ export function mountArchive(host:HTMLElement,options:{onClosed:(published?: Pub
   }
   scheduleTick()
  }
- arrows.forEach(b=>b.addEventListener('click',()=>{if(b.disabled)return;frame=(frame+1)%2;archivePhoto.frame=frame;stage.dataset.frame=String(frame);delete poses.Left;delete poses.Right;lock();invalidatePreview()},{signal:events.signal}))
+ arrows.forEach(b=>b.addEventListener('click',()=>{if(b.disabled)return;frame=(frame+1)%2;archivePhoto.frame=frame;stage.dataset.frame=String(frame);slots.forEach(({ slot }) => { delete poses[slot] });lock();invalidatePreview()},{signal:events.signal}))
  menuButton.addEventListener('click',()=>{if(!deadline){mouseTest=true;setMenu(!menuOpen)}},{signal:events.signal})
  bubbles.forEach(b=>b.addEventListener('click',()=>{mouseTest=true;equip(selectedHand,b.dataset.weapon as WeaponId)},{signal:events.signal}))
  host.querySelectorAll<HTMLButtonElement>('[data-hand]').forEach(b=>b.addEventListener('click',()=>chooseSide(b.dataset.hand as HandSide),{signal:events.signal}))

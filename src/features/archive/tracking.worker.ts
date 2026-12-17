@@ -3,7 +3,7 @@ let tracker:HandLandmarker|undefined
 self.onmessage=async({data}:MessageEvent)=>{
  if(data.type==='init'){
   try{const vision=await FilesetResolver.forVisionTasks(data.base+'wasm',false)
-   tracker=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:data.base+'hand_landmarker.task',delegate:'CPU'},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.55,minHandPresenceConfidence:.55,minTrackingConfidence:.55})
+   tracker=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:data.base+'hand_landmarker.task',delegate:'CPU'},runningMode:'VIDEO',numHands:4,minHandDetectionConfidence:.55,minHandPresenceConfidence:.55,minTrackingConfidence:.55})
    self.postMessage({type:'ready'})
   }catch(e){self.postMessage({type:'error',message:String(e)})}return
  }

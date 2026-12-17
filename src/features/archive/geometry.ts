@@ -2,6 +2,13 @@ import type { HandSide } from './config'
 export type Point={x:number;y:number}
 export type Detection={points:Point[];side:HandSide;score:number}
 export type Pose={x:number;y:number;angle:number;width:number;tip:Point;seen:number;vx:number;vy:number;appeared?:number}
+export const handSlots = {
+ Left: ['Left', 'Left2'],
+ Right: ['Right', 'Right2'],
+} as const
+export type HandSlot = (typeof handSlots)[HandSide][number]
+export type TrackedHands = Partial<Record<HandSlot, Detection>>
+export type WristTrack = Point & { seen: number; vx: number; vy: number }
 export function coverCrop(vw:number,vh:number,w:number,h:number){
  const scale=Math.max(w/vw,h/vh);return {x:(vw-w/scale)/2,y:(vh-h/scale)/2,w:w/scale,h:h/scale}
 }
@@ -21,15 +28,35 @@ export function outwardWeaponTransform(x:number,centerX:number,wristAngle:number
  const target=outward===-1?-Math.PI+.55+tilt:-.55+tilt
  return {mirror,angle:target-Math.atan2(dy,dx*mirror)}
 }
-/** Label + predicted palm association. Never sort by screen x: hands can cross. */
-export function associate(detections:Detection[],old:Partial<Record<HandSide,Pose>>,now:number):Partial<Record<HandSide,Detection>>{
- const cost=(d:Detection,s:HandSide)=>{
-  const p=old[s],center=d.points[0]!,label=d.side===s?0:4*Math.max(.1,d.score)**2
-  const dt=p?Math.min(180,now-p.seen):0
-  return label+(p&&now-p.seen<700?Math.hypot(center.x-p.x-p.vx*dt,center.y-p.y-p.vy*dt)*3:0)
+/** Match the two hands of each handedness by predicted wrist position. */
+export function associate(detections:Detection[],old:Partial<Record<HandSlot,WristTrack>>,now:number):TrackedHands{
+ const assigned: TrackedHands = {}
+ const cost = (hand: Detection, slot: HandSlot) => {
+  const previous = old[slot]
+  if (!previous || now - previous.seen >= 550) return .24
+  const dt = Math.min(180, now - previous.seen)
+  const wrist = hand.points[0]!
+  return Math.hypot(wrist.x - previous.x - previous.vx * dt, wrist.y - previous.y - previous.vy * dt)
  }
- if(detections.length>=2){const [a,b]=detections as [Detection,Detection];return cost(a,'Left')+cost(b,'Right')<=cost(a,'Right')+cost(b,'Left')?{Left:a,Right:b}:{Left:b,Right:a}}
- const d=detections[0];return d?{[cost(d,'Left')<=cost(d,'Right')?'Left':'Right']:d}:{}
+ for (const side of ['Left', 'Right'] as const) {
+  const [first, second] = handSlots[side]
+  const [a, b] = detections.filter(hand => hand.side === side && hand.points.length >= 21)
+  if (!a) continue
+  if (!b) {
+   const aTrack = old[first], bTrack = old[second]
+   const firstActive = !!aTrack && now - aTrack.seen < 550
+   const secondActive = !!bTrack && now - bTrack.seen < 550
+   const slot = firstActive === secondActive
+    ? (cost(a, first) <= cost(a, second) ? first : second)
+    : (firstActive ? first : second)
+   assigned[slot] = a
+   continue
+  }
+  const direct = cost(a, first) + cost(b, second) <= cost(a, second) + cost(b, first)
+  assigned[first] = direct ? a : b
+  assigned[second] = direct ? b : a
+ }
+ return assigned
 }
 export class Dwell {
  target='';since=0;latched=false

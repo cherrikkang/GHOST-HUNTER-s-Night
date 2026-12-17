@@ -9,6 +9,11 @@ const d=new Dwell();assert.equal(d.update('open',0,400).fire,false);assert.equal
 const hand=(side,x)=>({side,score:.99,points:Array.from({length:21},()=>({x,y:.5}))});
 const old={Left:{x:.2,y:.5,seen:100,vx:0,vy:0},Right:{x:.8,y:.5,seen:100,vx:0,vy:0}};
 const crossed=associate([hand('Right',.1),hand('Left',.9)],old,200);assert.equal(crossed.Left.side,'Left');assert.equal(crossed.Right.side,'Right');assert.equal(associate([hand('Right',.2)],old,300).Left,undefined);
+const group = [hand('Left', .22), hand('Right', .39), hand('Left', .61), hand('Right', .78)];
+const tracked = associate(group, {}, 100);
+const wrists = Object.fromEntries(Object.entries(tracked).map(([slot, detection]) => [slot, {...detection.points[0], seen: 100, vx: 0, vy: 0}]));
+assert.deepEqual(associate([...group].reverse(), wrists, 180), tracked);
+assert.deepEqual(associate([group[2], group[3]], wrists, 180), {Left2: group[2], Right2: group[3]});
 assert(Math.abs(angleLerp(Math.PI-.01,-Math.PI+.01,.5)-Math.PI)<.001);
 console.log('PASS mirrored cover mapping including portrait camera, dwell thresholds/latching, crossing identities, absent hand isolation and angle wrap');
 const {outwardWeaponTransform}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));

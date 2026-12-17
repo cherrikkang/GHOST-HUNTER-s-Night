@@ -33,10 +33,28 @@ try{
  await run(`window.makePalm=(side,x,spread)=>{const p=Array.from({length:21},()=>({x,y:.6}));p[0]={x,y:.68};p[5]={x:x-spread,y:.57};p[17]={x:x+spread,y:.57};p[9]={x,y:.52};p[8]={x,y:.48};return {side,score:.99,points:p}};
  window.colorPixels=()=>{const c=document.querySelector('.archive-view'),d=c.getContext('2d').getImageData(160,180,1150,460).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i+1]>90&&d[i+1]>d[i]*.65&&d[i+1]>d[i+2]*.65)n++;return n};mockHands=[makePalm('Left',.7,.018),makePalm('Right',.3,.018)]`);
  await sleep(900);const small=await run('colorPixels()');await run("mockHands=[makePalm('Right',.3,.04),makePalm('Left',.7,.04)]");await sleep(900);const large=await run('colorPixels()');assert(large>small*1.3,`palm-relative size ${small} -> ${large}`);
- await run("mockHands=[makePalm('Left',.25,.028),makePalm('Right',.75,.028)]");await sleep(700);
+ await run(`{
+  const {drawImage,clearRect}=CanvasRenderingContext2D.prototype;
+  CanvasRenderingContext2D.prototype.clearRect=function(...args){
+   if(this.canvas.classList.contains('archive-view'))window.liveWeapons=[];
+   return clearRect.apply(this,args);
+  };
+  CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
+   if(image instanceof HTMLImageElement&&/\\/weapons\\/[^/]+\\.png$/.test(image.src)){
+    if(this.canvas.classList.contains('archive-view'))liveWeapons.push(image.src);
+    else if(this.canvas.width===2880&&this.canvas.height===1800)(window.capturedWeapons??=[]).push(image.src);
+   }
+   return drawImage.call(this,image,...args);
+  };
+  mockHands=[makePalm('Left',.2,.028),makePalm('Right',.34,.028),makePalm('Left',.66,.028),makePalm('Right',.8,.028)];
+ }`);
+ await wait("window.liveWeapons?.length===4");await run("mockHands.reverse()");
+ await sleep(700);assert.equal(await run("liveWeapons.length"),4);
  await cdp('Page.captureScreenshot',{format:'png'}).then(r=>fs.writeFile('/tmp/archive-live.png',Buffer.from(r.data,'base64')));
  await run("window.captureStarted=performance.now();document.querySelector('.archive-shutter').click();document.querySelector('.archive-shutter').click();document.querySelector('.archive-next').click()");assert.equal(await run("document.querySelector('.archive-stage').dataset.frame"),'0');assert.equal(await run("document.querySelector('.archive-countdown').textContent"),'3');await sleep(2200);assert(await run("document.querySelector('.archive-preview').hidden"));
  await wait("!document.querySelector('.archive-preview').hidden");const elapsed=await run('performance.now()-captureStarted');assert(elapsed>=3000&&elapsed<3900,String(elapsed));assert.equal(await run("document.querySelector('.archive-stage').dataset.captures"),'1');
+ assert.equal(await run("capturedWeapons.length"),4);
+ assert.equal(await run("new Set(capturedWeapons).size"),2);
  const captured=await run(`(async()=>{const im=document.querySelector('.archive-photo');await im.decode();const c=document.createElement('canvas');c.width=2880;c.height=1800;const x=c.getContext('2d');x.drawImage(im,0,0);return [im.naturalWidth,im.naturalHeight,...x.getImageData(1000,500,1,1).data]})()`);assert.deepEqual(captured.slice(0,2),[2880,1800]);assert(captured[2]<5&&captured[4]>250);
  // Shutter is absent from the output: its center equals the original blank frame.
  assert(await run(`(async()=>{const im=new Image();im.src='/archive/room-frame.png';await im.decode();const a=document.createElement('canvas'),b=document.createElement('canvas');a.width=b.width=2880;a.height=b.height=1800;const x=a.getContext('2d'),y=b.getContext('2d');x.drawImage(im,0,0);y.drawImage(document.querySelector('.archive-photo'),0,0);return Array.from(x.getImageData(1440,1660,1,1).data).join()===Array.from(y.getImageData(1440,1660,1,1).data).join()})()`));

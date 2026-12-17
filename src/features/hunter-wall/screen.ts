@@ -25,7 +25,10 @@ export function mountHunterWall(host: HTMLElement, options: { onBack: () => void
         <button class="wall-close-preview" type="button" autofocus>닫기</button>
         <img alt="Hunter Wall에 게시된 헌터 사진">
         <p class="wall-preview-owner" hidden>내 사진</p>
-        <button class="wall-delete" type="button" hidden>사진 삭제</button>
+        <div class="wall-dialog-actions">
+          <button class="wall-download" type="button" hidden>사진 저장</button>
+          <button class="wall-delete" type="button" hidden>사진 삭제</button>
+        </div>
         <div class="wall-confirm-delete" hidden>
           <p>내 사진을 Hunter Wall에서 삭제할까요?</p>
           <div class="wall-dialog-actions"><button type="button" data-delete>삭제하기</button><button type="button" data-keep>취소</button></div>
@@ -45,6 +48,7 @@ export function mountHunterWall(host: HTMLElement, options: { onBack: () => void
   const dialog = q<HTMLDialogElement>('.wall-preview')
   const previewImage = q<HTMLImageElement>('.wall-preview img')
   const closePreview = q<HTMLButtonElement>('.wall-close-preview')
+  const save = q<HTMLButtonElement>('.wall-download')
   const remove = q<HTMLButtonElement>('.wall-delete')
   const confirm = q('.wall-confirm-delete')
   const deleteButton = q<HTMLButtonElement>('[data-delete]')
@@ -55,6 +59,7 @@ export function mountHunterWall(host: HTMLElement, options: { onBack: () => void
   let targetPage: number | undefined
   let freshId: string | undefined
   let selected: WallPhoto | undefined
+  let downloadRequest: AbortController | undefined
   let deleting = false
   let returnPage: number | undefined
 
@@ -70,10 +75,11 @@ export function mountHunterWall(host: HTMLElement, options: { onBack: () => void
   }
 
   function preview(photo: WallPhoto) {
+    stopDownload()
     selected = photo
     previewImage.src = photo.imageUrl
     q('.wall-preview-owner').hidden = !photo.mine
-    remove.hidden = !photo.mine
+    save.hidden = remove.hidden = !photo.mine
     confirm.hidden = true
     reportPreview('')
     dialog.showModal()
@@ -156,6 +162,13 @@ export function mountHunterWall(host: HTMLElement, options: { onBack: () => void
     if (!deleting) dialog.close()
   }
 
+  function stopDownload() {
+    downloadRequest?.abort()
+    downloadRequest = undefined
+    save.disabled = false
+    save.textContent = '사진 저장'
+  }
+
   photos.addEventListener('click', event => {
     const tile = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-photo]')
     const photo = current?.photos.find(entry => entry.id === tile?.dataset.photo)
@@ -167,17 +180,50 @@ export function mountHunterWall(host: HTMLElement, options: { onBack: () => void
     if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dismiss()
   }, { signal })
   dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss() }, { signal })
-  dialog.addEventListener('close', () => { previewImage.removeAttribute('src'); selected = undefined }, { signal })
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return
+    stopDownload()
+    previewImage.removeAttribute('src')
+    selected = undefined
+  }, { signal })
   closePreview.addEventListener('click', dismiss, { signal })
+  save.addEventListener('click', async () => {
+    const photo = selected
+    if (!photo?.mine || downloadRequest || deleting) return
+    const controller = new AbortController()
+    downloadRequest = controller
+    save.disabled = true
+    save.textContent = '저장 중…'
+    reportPreview('')
+    try {
+      const blob = await wallClient.download(photo.filePath, controller.signal)
+      if (controller.signal.aborted || !dialog.open || selected !== photo) return
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `ghost-hunter-wall-${photo.id}.jpg`
+      dialog.append(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch {
+      if (!controller.signal.aborted && dialog.open && selected === photo) {
+        reportPreview('사진을 저장하지 못했어요. 다시 시도해 주세요.')
+      }
+    } finally {
+      if (downloadRequest === controller) stopDownload()
+    }
+  }, { signal })
   remove.addEventListener('click', () => {
     if (!selected?.mine) return
+    stopDownload()
     confirm.hidden = false
-    remove.hidden = true
+    save.hidden = remove.hidden = true
     keep.focus()
   }, { signal })
   keep.addEventListener('click', () => {
     confirm.hidden = true
-    remove.hidden = false
+    save.hidden = remove.hidden = false
     remove.focus()
     reportPreview('')
   }, { signal })
@@ -217,7 +263,7 @@ export function mountHunterWall(host: HTMLElement, options: { onBack: () => void
       void load(published?.page ?? (returning ? returnPage : undefined))
       back.focus({ preventScroll: true })
     },
-    hide() { request?.abort(); dialog.close(); host.hidden = true },
-    dispose() { request?.abort(); events.abort(); dialog.close(); host.replaceChildren() },
+    hide() { request?.abort(); stopDownload(); dialog.close(); host.hidden = true },
+    dispose() { request?.abort(); stopDownload(); events.abort(); dialog.close(); host.replaceChildren() },
   }
 }

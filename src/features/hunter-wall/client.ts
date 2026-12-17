@@ -131,6 +131,12 @@ export const wallClient = {
     if (error) throw issue(error, '사진을 다시 불러오지 못했어요.')
     return data.signedUrl
   },
+  async download(filePath: string, signal: AbortSignal) {
+    const client = await connect()
+    const { data, error } = await client.storage.from(bucket).download(filePath, {}, { signal })
+    if (error) throw issue(error, '사진을 저장하지 못했어요. 다시 시도해 주세요.')
+    return data
+  },
   async publish(id: string, image: Blob): Promise<{ id: string; page: number }> {
     const client = await connect()
     await requireAuthor(client, true)

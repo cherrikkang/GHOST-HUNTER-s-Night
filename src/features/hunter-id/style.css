@@ -10,6 +10,7 @@
 .hunter-id-position { position:absolute; left:23.6%; top:20.5%; width:48.9%; aspect-ratio:1434/1097; perspective:1400px; }
 .hunter-id-float { width:100%; height:100%; animation:hunter-id-float 4s ease-in-out infinite; }
 .hunter-id-float.is-paused { animation-play-state:paused; }
+.hunter-id-shake { width:100%; height:100%; transform-style:preserve-3d; }
 .hunter-id-turn { position:relative; width:100%; height:100%; transform-style:preserve-3d; }
 .hunter-id-front,.hunter-id-reverse { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; }
 .hunter-id-front { transform:translateZ(1px); }
@@ -21,7 +22,22 @@
 
 .hunter-id-case { position:absolute; inset:0; width:100%; height:auto; z-index:2; pointer-events:none; user-select:none; }
 /* Extend the original card underneath the rails, including its transparent rounded corners. */
-.hunter-id-card { position:absolute; left:31.7%; top:24.4%; width:68.3%; aspect-ratio:1589/990; container-type:inline-size; }
+.hunter-id-card { position:absolute; left:31.7%; top:24.4%; width:68.3%; aspect-ratio:1589/990; container-type:inline-size; z-index:1; }
+.hunter-id-ghosts { position:absolute; inset:0; z-index:0; pointer-events:none; }
+.hunter-id-ghost { position:absolute; height:auto; }
+/* The ellipse follows the painted button on the 1434 × 1097 case. */
+.hunter-id-ghost-button {
+ position:absolute; left:3.8%; top:66.45%; width:21.35%; height:28.65%; z-index:3;
+ padding:0; border:0; background:transparent; cursor:pointer;
+ clip-path:ellipse(50% 50%); border-radius:50%;
+}
+.hunter-id-ghost-button span {
+ position:absolute; inset:0; border-radius:inherit; opacity:0; pointer-events:none;
+ background:radial-gradient(ellipse at 50% 62%,transparent 35%,rgb(25 3 47 / .6) 100%);
+ box-shadow:inset 0 3px 5px rgb(22 3 42 / .75);
+}
+.hunter-id-ghost-button:active span { opacity:1; }
+.hunter-id-ghost-button:focus-visible { outline:2px solid #d1fdb0; outline-offset:-3px; }
 .hunter-id-card-art { display:block; width:100%; height:auto; pointer-events:none; user-select:none; }
 .hunter-id-field { position:absolute; left:20%; width:36.5%; height:6.3%; margin:0; padding:0 1%; border:0; border-radius:0; outline:0; background:transparent; color:#30144d; font:400 3.6cqw/1 'Akron Sans NBP','Apple SD Gothic Neo','Malgun Gothic',sans-serif; font-synthesis:none; caret-color:#6826a0; text-overflow:ellipsis; min-width:0; color-scheme:light; }
 .hunter-id-field:focus { background:rgb(255 255 255 / .22); box-shadow:0 1px 0 #58317b; }
@@ -57,6 +73,7 @@
 @media(max-aspect-ratio:4/5) {
  .hunter-id-layout { width:100%; height:100%; aspect-ratio:auto; }
  .hunter-id-position { left:3%; top:50%; width:94%; transform:translateY(-60%); }
+ .hunter-id-ghosts { --ghost-left:1%; --ghost-right:99%; --ghost-return:27%; --ghost-rise:35%; }
  .hunter-id-instruction { top:auto; bottom:20%; width:min(70vw,388px); }
  .hunter-id-actions { top:auto; bottom:0; }
  .hunter-id-back { left:5%; top:auto; bottom:5%; width:min(15vw,12dvh); }

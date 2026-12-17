@@ -1,5 +1,6 @@
 import { createIdEntranceSound } from './entrance-sound'
 import { renderHunterIdPng } from './export'
+import { mountGhostBurst } from './ghost-burst'
 import './style.css'
 
 type Options = { onBeforeClose: () => void; onClosed: () => void }
@@ -16,8 +17,9 @@ export function mountHunterId(host: HTMLElement, options: Options) {
     <section class="hunter-id-scene" role="dialog" aria-modal="true" aria-label="고스트헌터 ID 카드 발급" inert>
       <img class="intro-room" src="./intro/room.png" alt="" width="2880" height="1800" draggable="false" />
       <div class="hunter-id-layout">
-        <div class="hunter-id-position"><div class="hunter-id-float"><div class="hunter-id-turn">
+        <div class="hunter-id-position"><div class="hunter-id-float"><div class="hunter-id-shake"><div class="hunter-id-turn">
           <div class="hunter-id-front">
+            <div class="hunter-id-ghosts" aria-hidden="true"></div>
             <div class="hunter-id-card" hidden>
               <img class="hunter-id-card-art" src="./hunter-id/card.png" width="1589" height="990" alt="LICENSED TO HUNT. Authorized to explore all haunted areas. Valid until sunrise." draggable="false" />
               <input class="hunter-id-field hunter-id-field--name" name="name" aria-label="NAME — 이름" maxlength="12" autocomplete="off" spellcheck="false" />
@@ -27,12 +29,13 @@ export function mountHunterId(host: HTMLElement, options: Options) {
               <button class="hunter-id-photo" type="button" aria-label="사진 등록 또는 교체"><img hidden alt="등록한 헌터 사진" /></button>
             </div>
             <img class="hunter-id-case" src="./hunter-id/case.png" width="1434" height="1097" alt="GhostHunter 카드 케이스" draggable="false" />
+            <button class="hunter-id-ghost-button" type="button" aria-label="카드의 보라색 버튼" hidden><span aria-hidden="true"></span></button>
           </div>
           <div class="hunter-id-reverse" aria-hidden="true">
             <img class="hunter-id-reverse-card" src="./hunter-id/card-back.png" width="1589" height="990" alt="" draggable="false" />
             <img class="hunter-id-reverse-case" src="./hunter-id/case-back.png" width="1435" height="1096" alt="" draggable="false" />
           </div>
-        </div></div></div>
+        </div></div></div></div>
         <div class="hunter-id-instruction">
           <img class="hunter-id-prompt" src="./hunter-id/prompt.png" width="388" height="59" alt="Fill out the ID card." />
           <button class="hunter-id-finish" type="button" aria-label="Are you finished? — 작성 완료" hidden><img src="./hunter-id/finish.png" width="368" height="66" alt="" /></button>
@@ -54,6 +57,10 @@ export function mountHunterId(host: HTMLElement, options: Options) {
   const save = get<HTMLButtonElement>('.hunter-id-save')
   const caseArt = get<HTMLImageElement>('.hunter-id-case')
   const cardArt = get<HTMLImageElement>('.hunter-id-card-art')
+  const ghostButton = get<HTMLButtonElement>('.hunter-id-ghost-button')
+  const ghostBurst = mountGhostBurst(
+    ghostButton, get('.hunter-id-shake'), get('.hunter-id-ghosts'), motion, abort.signal,
+  )
   const inputs=[...host.querySelectorAll<HTMLInputElement>('.hunter-id-field')]
   let state:'closed'|'opening'|'open'|'closing'='closed', disposed=false, spinning=false, choosing=false, loadingPhoto=false
   let saving = false
@@ -67,6 +74,8 @@ export function mountHunterId(host: HTMLElement, options: Options) {
     edit.disabled = save.disabled = saving || state !== 'open'
     finish.disabled=spinning||loadingPhoto||state!=='open'; back.disabled=spinning||state!=='open'
     photo.disabled=draft.issued||spinning||state!=='open'
+    ghostButton.hidden = !draft.issued
+    ghostButton.disabled = spinning || state !== 'open'
     inputs.forEach(input=>{input.readOnly=draft.issued||spinning;input.disabled=state!=='open'})
     scene.dataset.issued=String(draft.issued);scene.dataset.spinning=String(spinning)
     pauseFloat()
@@ -129,7 +138,7 @@ export function mountHunterId(host: HTMLElement, options: Options) {
     spin.cancel();spin=undefined;spinning=false;draft.issued=true;scene.inert=false;sync()
     message.textContent='발급 완료';edit.focus({preventScroll:true})
   },{signal:abort.signal})
-  edit.addEventListener('click',()=>{if(spinning||state!=='open')return;draft.issued=false;message.textContent='';sync();inputs[0]!.focus({preventScroll:true})},{signal:abort.signal})
+  edit.addEventListener('click',()=>{if(spinning||state!=='open')return;ghostBurst.stop();draft.issued=false;message.textContent='';sync();inputs[0]!.focus({preventScroll:true})},{signal:abort.signal})
   save.addEventListener('click', async () => {
     if (state !== 'open' || !draft.issued || saving) return
     const token = epoch
@@ -165,7 +174,7 @@ export function mountHunterId(host: HTMLElement, options: Options) {
   }
   back.addEventListener('click',async event=>{
     event.stopPropagation();if(state!=='open'||spinning)return
-    entranceSound.stop();state='closing';sync();scene.inert=true;options.onBeforeClose();await fade(1,0)
+    entranceSound.stop();ghostBurst.stop();state='closing';sync();scene.inert=true;options.onBeforeClose();await fade(1,0)
     if(disposed)return
     host.hidden=true;state='closed';scene.dataset.state=state;sync();options.onClosed()
   },{signal:abort.signal})

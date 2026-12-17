@@ -109,7 +109,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     if(loadout.weapon==='blaster'){
       if(weaponView.busy()||!weaponView.muzzle())return
       ghost.frozen=poseAt(ghost,now);ghost.lifecycle='capturing';ghost.captureWeapon='blaster';ghost.captureStart=now;ghost.contact=0;ghost.node.dataset.state='capturing'
-      weaponView.beginBlaster(ghost.frozen,now);ghost.shot=createSlimeShot(scene,ghost.frozen,ghost.id,weaponView.muzzle);return
+      weaponView.beginBlaster(ghost.frozen,now);ghost.shot=createSlimeShot(scene,ghost.frozen,ghost.id,weaponView.muzzle,weaponSounds.play);return
     }
     if(loadout.weapon==='hammer'){
       if(weaponView.busy())return

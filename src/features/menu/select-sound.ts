@@ -1,7 +1,7 @@
 import { effectAudio } from '../../core/effect-audio'
-/** Original supplied file; one player, never looped or replayed on unmute. */
+/** Short hover effect with a single reusable player. */
 export function createMenuSelectSound(signal:AbortSignal){
- const audio=new Audio('./audio/menu-select.mp3');audio.preload='auto';audio.volume=.5;audio.loop=false
+ const audio=new Audio('./audio/menu-hover.wav');audio.preload='auto';audio.volume=.5;audio.loop=false
  let disposed=false
  function stop(){audio.pause();audio.currentTime=0}
  effectAudio.subscribe(()=>{if(effectAudio.muted)stop()},signal)

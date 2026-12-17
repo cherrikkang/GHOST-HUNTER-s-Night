@@ -16,16 +16,21 @@ try{
  const files=['src/core/effect-audio.ts','src/features/menu/select-sound.ts','src/features/menu/screen.ts'];
  let code='';for(const file of files)code+=stripTypeScriptTypes(await fs.readFile(root+'/'+file,'utf8')).replace(/^import .*$/gm,'')+'\n';
  const url='data:text/javascript;base64,'+Buffer.from(code).toString('base64');
- await run(`(async()=>{window.menuSoundPlays=0;window.menuSoundPlayers=[];const OriginalAudio=window.Audio;window.Audio=function(...args){const a=new OriginalAudio(...args);if(args[0]&&new URL(args[0],document.baseURI).pathname.endsWith('/audio/menu-select.mp3')){window.menuSoundPlayers.push(a);const play=a.play.bind(a);a.play=()=>{window.menuSoundPlays++;return play()}}return a};window.menuModule=await import(${JSON.stringify(url)});window.menuTestHost=document.createElement('div');document.body.append(window.menuTestHost);window.menuActions=[];window.menuFixture=window.menuModule.mountMenu(window.menuTestHost,{onSelect:a=>window.menuActions.push(a)});})()`);
+ await run(`(async()=>{window.menuSoundPlays=0;window.menuSoundPlayers=[];const OriginalAudio=window.Audio;window.Audio=function(...args){const a=new OriginalAudio(...args);if(args[0]&&new URL(args[0],document.baseURI).pathname.endsWith('/audio/menu-hover.wav')){window.menuSoundPlayers.push(a);const play=a.play.bind(a);a.play=()=>{window.menuSoundPlays++;return play()}}return a};window.menuModule=await import(${JSON.stringify(url)});window.menuTestHost=document.createElement('div');document.body.append(window.menuTestHost);window.menuActions=[];window.menuFixture=window.menuModule.mountMenu(window.menuTestHost,{onSelect:a=>window.menuActions.push(a)});})()`);
  assert.equal(await run('window.menuSoundPlays'),0,'no autoplay');
- await run("window.menuTestHost.querySelector('.menu-button').click()");assert.equal(await run('window.menuSoundPlays'),0,'inactive menu silent');
+ const hover=async (action='hunter-id',pointerType='mouse')=>run(`window.menuTestHost.querySelector('[data-action="${action}"]').dispatchEvent(new PointerEvent('pointerenter',{pointerType:${JSON.stringify(pointerType)}}))`);
+ await hover();assert.equal(await run('window.menuSoundPlays'),0,'inactive menu silent');
  await run('window.menuFixture.resume()');
- for(const action of ['hunter-id','weapon','hunt','archive']){await run(`window.menuTestHost.querySelector('[data-action="${action}"]').click()`);}
- assert.equal(await run('window.menuSoundPlays'),4,'one sound for each menu action');assert.equal(await run('window.menuActions.length'),4);assert.equal(await run('window.menuSoundPlayers.length'),1,'single reusable player');
+ for(const action of ['hunter-id','weapon','hunt','archive']){
+   await hover(action);
+   await run(`window.menuTestHost.querySelector('[data-action="${action}"]').click()`);
+ }
+ assert.equal(await run('window.menuSoundPlays'),4,'one sound per mouse entry and none on click');assert.equal(await run('window.menuActions.length'),4);assert.equal(await run('window.menuSoundPlayers.length'),1,'single reusable player');
+ await hover('hunter-id','touch');assert.equal(await run('window.menuSoundPlays'),4,'touch entry stays silent');
  await run('window.menuModule.effectAudio.toggle()');assert(await run('window.menuSoundPlayers[0].paused'),'mute stops active effect');
- await run("window.menuTestHost.querySelector('.menu-button').click()");assert.equal(await run('window.menuSoundPlays'),4,'muted clicks silent');
- await run('window.menuModule.effectAudio.toggle();window.menuFixture.suspend()');await run("window.menuTestHost.querySelector('.menu-button').click()");assert.equal(await run('window.menuSoundPlays'),4,'transition clicks silent');
- await run("window.menuFixture.resume();window.menuTestHost.querySelector('.menu-button').click()");assert.equal(await run('window.menuSoundPlays'),5,'return to menu sound once');
- const decoded=await run("(async()=>{const c=new AudioContext;const r=await fetch('/audio/menu-select.mp3');const b=await c.decodeAudioData(await r.arrayBuffer());await c.close();return b.duration})()");assert(decoded>0&&decoded<10,'provided MP3 decodes');
- await run('window.menuFixture.dispose()');assert(await run('window.menuSoundPlayers[0].paused'));assert.equal(errors.length,0,JSON.stringify(errors));console.log('PASS four menu buttons, inactive/transition guard, single player, mute/restore, MP3 decode ('+decoded+'s), dispose');
+ await hover();assert.equal(await run('window.menuSoundPlays'),4,'muted entry silent');
+ await run('window.menuModule.effectAudio.toggle();window.menuFixture.suspend()');await hover();assert.equal(await run('window.menuSoundPlays'),4,'transition entry silent');
+ await run('window.menuFixture.resume()');await hover();assert.equal(await run('window.menuSoundPlays'),5,'return to menu sound once');
+ const decoded=await run("(async()=>{const c=new AudioContext;const r=await fetch('/audio/menu-hover.wav');const b=await c.decodeAudioData(await r.arrayBuffer());await c.close();return b.duration})()");assert(decoded>0&&decoded<.25,'short hover WAV decodes');
+ await run('window.menuFixture.dispose()');assert(await run('window.menuSoundPlayers[0].paused'));assert.equal(errors.length,0,JSON.stringify(errors));console.log('PASS four menu buttons, inactive/transition guard, single player, mute/restore, WAV decode ('+decoded+'s), dispose');
 }finally{ws?.close();chrome.kill()}

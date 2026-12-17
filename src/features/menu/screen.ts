@@ -79,10 +79,12 @@ export function mountMenu(host: HTMLElement, options: MenuOptions = {}) {
   }, { signal: controller.signal })
 
   buttons.forEach(button => {
+    button.addEventListener('pointerenter', (event) => {
+      if (ready && event.pointerType === 'mouse') selectSound.play()
+    }, { signal: controller.signal })
     button.addEventListener('click', (event) => {
       event.stopPropagation()
       if (!ready) return
-      selectSound.play()
       const action = button.dataset.action as MenuAction
       options.onSelect?.(action)
       host.dispatchEvent(new CustomEvent<MenuAction>('menu:select', { detail: action }))
@@ -91,6 +93,7 @@ export function mountMenu(host: HTMLElement, options: MenuOptions = {}) {
 
   const suspend = () => {
     ready = false
+    selectSound.stop()
     clearTimeout(revealTimer)
     clearTimeout(signalTimer)
     glitch?.cancel()

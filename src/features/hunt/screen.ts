@@ -350,10 +350,16 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
         }
         return revealing
       }
+      // The opening gesture may be what mounted this screen and its audio listeners.
+      void roomMusic.unlock()
       revealing = new Promise<void>(resolve => { resolveReveal = resolve })
       const arrows = new Image()
       arrows.src = './hunt/arrows.png'
-      void Promise.all([...host.querySelectorAll('img'), arrows].map(image => image.decode().catch(() => undefined))).then(() => {
+      const roomArtwork = [...scene.querySelectorAll('img')].filter(image => {
+        const hidden = image.closest('[hidden]')
+        return !hidden || hidden === host
+      })
+      void Promise.all([...roomArtwork, arrows].map(image => image.decode().catch(() => undefined))).then(() => {
         if (disposed) return
         host.hidden = false
         // Establish opacity:0 before the visible class, including cached images.

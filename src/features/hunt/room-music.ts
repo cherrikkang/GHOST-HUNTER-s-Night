@@ -111,5 +111,5 @@ export function createRoomMusic(scene:HTMLElement,signal:AbortSignal){
  document.addEventListener('visibilitychange',()=>{update();if(document.hidden)void context?.suspend();else if(context)void context.resume().then(update).catch(()=>{})},{signal})
  function dispose(){disposed=true;stopBeads();try{backyardSource?.stop()}catch{}backyardSource?.disconnect();backyardGain?.disconnect();backyardSource=undefined;backyardBuffer=undefined;try{atticSource?.stop()}catch{}atticSource?.disconnect();atticGain?.disconnect();atticSource=undefined;atticBuffer=undefined;try{bedroomSource?.stop()}catch{}bedroomSource?.disconnect();bedroomGain?.disconnect();bedroomSource=undefined;bedroomBuffer=undefined;try{source?.stop()}catch{}source?.disconnect();filter?.disconnect();gain?.disconnect();void context?.close().catch(()=>{});source=undefined;beadNoise=undefined}
  window.addEventListener('pagehide',dispose,{signal});signal.addEventListener('abort',dispose,{once:true})
- return{setRoom(id:string){room=id;update()},setGame(active:boolean){game=active;update()},setDialogue(active:boolean){dialogue=active;update()}}
+ return{unlock,setRoom(id:string){room=id;update()},setGame(active:boolean){game=active;update()},setDialogue(active:boolean){dialogue=active;update()}}
 }

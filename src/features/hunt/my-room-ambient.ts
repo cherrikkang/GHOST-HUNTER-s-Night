@@ -27,7 +27,7 @@ export function mountMyRoomAmbient(scene: HTMLElement) {
     const left = i === 0 ? 270 : (centers[i - 1]! + center) / 2
     const right = i === centers.length - 1 ? 790 : (center + centers[i + 1]!) / 2
     return {
-      left, width: right - left, x:35.6 + (left - curtain.sourceLeft) * curtain.scale,
+      index: i, left, width: right - left, x:35.6 + (left - curtain.sourceLeft) * curtain.scale,
       period:3.15 + (i * .371) % 1.8, top:tops[i]!, slices:[] as { y:number; h:number; dy:number; dh:number; depth:number }[],
     }
   })
@@ -50,21 +50,40 @@ export function mountMyRoomAmbient(scene: HTMLElement) {
   }
   let wanted = false, disposed = false, frame = 0, last = 0
   let nextGlitch = 0, glitchUntil = 0, glitchStart = 0
+  let visibleBeads = strings
+  let visibleCrt = true
   function resize() {
+    if (!wanted || root.hidden) return
     const { width, height } = scene.getBoundingClientRect()
     const scale = Math.max(width / 2880, height / 1800)
+    if (!scale) return
+    const left = (2880 - width / scale) / 2
+    const top = (1800 - height / scale) / 2
+    const right = 2880 - left
+    const bottom = 1800 - top
+    const edge = 2 / scale
+    const clipped = (x: number, y: number, w: number, h: number) =>
+      x + w < left - edge || x > right + edge || y + h < top - edge || y > bottom + edge
+    const beadLeft = beads.offsetLeft, beadTop = beads.offsetTop
+    visibleBeads = strings.filter(string =>
+      !clipped(beadLeft + string.x - 6, beadTop, string.width * curtain.scale + 12, beads.height))
+    visibleCrt = !clipped(crt.offsetLeft, crt.offsetTop, crt.width, crt.height)
     root.style.width = '2880px'; root.style.height = '1800px'
     root.style.transform = `translate(${(width - 2880 * scale) / 2}px, ${(height - 1800 * scale) / 2}px) scale(${scale})`
+    if (motion.matches && assetsReady) {
+      paintBeads(0)
+      if (visibleCrt) paintScreen(performance.now())
+    }
   }
   function paintBeads(seconds: number) {
-    if (!assetsReady) return
+    if (!assetsReady || !visibleBeads.length) return
     beadContext.clearRect(0, 0, beads.width, beads.height)
     beadContext.save()
     // The desk/seat remains in front of the final two hanging strings.
     beadContext.clip(seam)
     const reduced = motion.matches
-    for (const [i, string] of strings.entries()) {
-      const wave = reduced ? 0 : Math.sin(seconds * Math.PI * 2 / string.period + i * 1.73) * 6
+    for (const string of visibleBeads) {
+      const wave = reduced ? 0 : Math.sin(seconds * Math.PI * 2 / string.period + string.index * 1.73) * 6
       // Fine horizontal slices bend each string, with its top pinned exactly.
       // No wall pixels are sampled; the clean background stays untouched.
       for (const slice of string.slices) {
@@ -95,9 +114,11 @@ export function mountMyRoomAmbient(scene: HTMLElement) {
       nextGlitch = glitchUntil + 3000 + Math.random() * 4000
     }
     const glitch = !motion.matches && now < glitchUntil
-    root.dataset.glitch = String(glitch)
+    const glitchStatus = String(glitch)
+    if (root.dataset.glitch !== glitchStatus) root.dataset.glitch = glitchStatus
     const apparition = glitch && now - glitchStart > 60 && now < glitchUntil - 55
-    root.dataset.apparition = String(apparition)
+    const apparitionStatus = String(apparition)
+    if (root.dataset.apparition !== apparitionStatus) root.dataset.apparition = apparitionStatus
     if (apparition && assetsReady) {
       screen.save()
       screen.globalAlpha = .65 + Math.sin(now * .075) * .13
@@ -134,7 +155,7 @@ export function mountMyRoomAmbient(scene: HTMLElement) {
     if (now - last >= 1000 / 30 || motion.matches) {
       last = now
       if (!motion.matches) paintBeads(now / 1000)
-      paintScreen(now)
+      if (visibleCrt) paintScreen(now)
     }
     if (!motion.matches) frame = requestAnimationFrame(tick)
   }
@@ -154,8 +175,8 @@ export function mountMyRoomAmbient(scene: HTMLElement) {
   return {
     activate() {
       if (disposed || wanted || scene.dataset.locationId !== 'my-room') return
-      wanted = true; resize()
-      void load().then(() => { if (wanted && !disposed) { root.hidden = false; paintBeads(performance.now() / 1000); start() } })
+      wanted = true
+      void load().then(() => { if (wanted && !disposed) { root.hidden = false; resize(); paintBeads(performance.now() / 1000); start() } })
     },
     deactivate() { wanted = false; stop(); root.hidden = true; glitchUntil = 0; root.dataset.glitch = 'false'; root.dataset.apparition = 'false'; screen.clearRect(0, 0, crt.width, crt.height) },
     dispose() { disposed = true; wanted = false; stop(); events.abort(); root.remove() },

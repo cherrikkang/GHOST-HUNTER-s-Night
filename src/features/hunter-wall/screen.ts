@@ -8,7 +8,7 @@ export function mountHunterWall(host: HTMLElement, options: { onBack: () => void
   host.innerHTML = `
     <section class="wall-screen" aria-label="Hunter Wall 공개 사진 게시판">
       <div class="wall-board">
-        <img class="wall-board-art" src="./hunter-wall/board.jpg" alt="">
+        <img class="wall-board-art" src="./hunter-wall/board.jpg" alt="" loading="lazy">
         <div class="wall-photos"></div>
         <button class="wall-art-button wall-back" type="button" aria-label="사냥 화면으로 돌아가기"><img src="./todo/back.png" alt=""></button>
         <button class="wall-art-button wall-previous" type="button" aria-label="이전 사진 페이지" disabled><img src="./archive/left.png" alt=""></button>

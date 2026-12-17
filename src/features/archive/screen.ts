@@ -30,29 +30,60 @@ export function mountArchive(host:HTMLElement,options:{onClosed:(published?: Pub
  let editing=false
  let captureId = ''
  const publish = mountWallPublish(host, photo => close(photo))
- const editor=mountDecoration(stage,{onBack:()=>{editing=false;stopCamera();cancelAnimationFrame(raf);preview.hidden=false;lock()},onCamera:()=>void startCamera(), onPublish: render => {
+ const editor=mountDecoration(stage,{onBack:()=>{editing=false;stopTick();stopCamera();preview.hidden=false;lock()},onCamera:()=>void startCamera(), onPublish: render => {
   editor.suspend()
   void publish.show(captureId, render)
  }})
  let active=false,disposed=false,epoch=0,stream:MediaStream|undefined,worker:Worker|undefined,workerReady=false,busy=false,raf=0,lastInference=0,lastVideoTime=-1,assetsReady=false,frame=archivePhoto.frame,deadline=0,capturePending=false,menuOpen=false,menuSince=0,selectedHand:HandSide='Right',mouseTest=false,cameraReady=false,loadingCamera=false,photoUrl='',lastTick=0
  const arrows=[q<HTMLButtonElement>('.archive-prev'),q<HTMLButtonElement>('.archive-next')]
  const bubbles=[...host.querySelectorAll<HTMLButtonElement>('.archive-bubble')]
+ const rings = new Map([menuButton, ...bubbles].map(button => [button, button.querySelector<HTMLElement>('.archive-ring')!]))
+ const litRings = new Map<HTMLElement, number>()
+ const progress = new Map<HTMLElement, number>()
+ let paintPending = true
  const fan=[[.16,.59],[.21,.46],[.3,.4],[.4,.46],[.46,.6]]
  bubbles.forEach((b,i)=>{b.style.left=fan[i]![0]*100+'%';b.style.top=fan[i]![1]*100+'%'})
  const loadImage=(src:string)=>{if(images.has(src))return Promise.resolve();return new Promise<void>((resolve,reject)=>{const img=new Image();img.onload=()=>{images.set(src,img);resolve()};img.onerror=()=>reject(Error(src));img.src=src})}
  let loadingAssets:Promise<void>|undefined
- function loadAssets(){return loadingAssets??=Promise.all([...frames.map(f=>f.src),...boothWeapons.map(w=>w.src),'./archive/title.png','./hunt/cupcake/body.png','./hunt/cupcake/cream.png','./hunt/cupcake/angry.png'].map(loadImage)).then(()=>{assetsReady=true}).catch(e=>{loadingAssets=undefined;throw e})}
- function setMenu(open:boolean){menuOpen=open;bubbleBox.hidden=!open;menuButton.setAttribute('aria-expanded',String(open));menuSince=performance.now();dwells.Left.reset();dwells.Right.reset();host.querySelectorAll<HTMLElement>('.archive-ring').forEach(r=>r.style.setProperty('--progress','0deg'))}
+ function loadAssets(){return loadingAssets??=Promise.all([...frames.map(f=>f.src),...boothWeapons.map(w=>w.src),'./archive/title.png','./hunt/cupcake/body.png','./hunt/cupcake/cream.png','./hunt/cupcake/angry.png'].map(loadImage)).then(()=>{assetsReady=true;invalidatePreview()}).catch(e=>{loadingAssets=undefined;throw e})}
+ function clearRings() {
+  for (const ring of litRings.keys()) ring.style.setProperty('--progress', '0deg')
+  litRings.clear()
+ }
+ function scheduleTick() {
+  if (!raf && active && !document.hidden && (editing || (preview.hidden && (cameraReady || paintPending)))) {
+   raf = requestAnimationFrame(tick)
+  }
+ }
+ function invalidatePreview() {
+  paintPending = true
+  scheduleTick()
+ }
+ function stopTick() {
+  cancelAnimationFrame(raf)
+  raf = 0
+ }
+ function pausePreviewCamera() {
+  video.pause()
+  stream?.getVideoTracks().forEach(track => { track.enabled = false })
+ }
+ function resumePreviewCamera() {
+  if (!cameraReady || !video.paused) return
+  stream?.getVideoTracks().forEach(track => { track.enabled = true })
+  const token = epoch
+  void video.play().catch(() => { if (active && token === epoch) void startCamera() })
+ }
+ function setMenu(open:boolean){menuOpen=open;bubbleBox.hidden=!open;menuButton.setAttribute('aria-expanded',String(open));menuSince=performance.now();dwells.Left.reset();dwells.Right.reset();clearRings()}
  function chooseSide(side:HandSide){selectedHand=side;host.querySelectorAll<HTMLButtonElement>('[data-hand]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.hand===side)))}
- function equip(side:HandSide,id:WeaponId){if(deadline||!active||!preview.hidden)return;archivePhoto.weapons[side]=id;chooseSide(side);stage.dataset.equipped=id;message.textContent=`${side==='Left'?'왼손':'오른손'}에 ${boothWeapons.find(w=>w.id===id)!.name} 장착!`;setMenu(false);menuButton.classList.remove('selected');void menuButton.offsetWidth;menuButton.classList.add('selected')}
+ function equip(side:HandSide,id:WeaponId){if(deadline||!active||!preview.hidden)return;archivePhoto.weapons[side]=id;chooseSide(side);stage.dataset.equipped=id;message.textContent=`${side==='Left'?'왼손':'오른손'}에 ${boothWeapons.find(w=>w.id===id)!.name} 장착!`;setMenu(false);menuButton.classList.remove('selected');void menuButton.offsetWidth;menuButton.classList.add('selected');invalidatePreview()}
  function lock(){shutter.disabled=!cameraReady||!assetsReady||!!deadline||capturePending||!preview.hidden;arrows.forEach(b=>b.disabled=!!deadline||capturePending||!preview.hidden);menuButton.disabled=!!deadline||capturePending}
- function stopCamera(){editor.suspend();epoch++;deadline=0;capturePending=false;count.textContent='';loadingCamera=false;cameraReady=false;workerReady=false;busy=false;worker?.terminate();worker=undefined;stream?.getTracks().forEach(t=>t.stop());stream=undefined;video.pause();video.srcObject=null;delete poses.Left;delete poses.Right;delete raw.Left;delete raw.Right;dwells.Left.reset();dwells.Right.reset();lock()}
+ function stopCamera(){editor.suspend();epoch++;deadline=0;capturePending=false;count.textContent='';loadingCamera=false;cameraReady=false;workerReady=false;busy=false;worker?.terminate();worker=undefined;stream?.getTracks().forEach(t=>t.stop());stream=undefined;video.pause();video.srcObject=null;delete poses.Left;delete poses.Right;delete raw.Left;delete raw.Right;dwells.Left.reset();dwells.Right.reset();clearRings();lock();invalidatePreview()}
  function beginTracking(token:number){worker?.terminate();workerReady=false;busy=false;lastVideoTime=-1
   try{worker=new TrackingWorker();worker.onmessage=({data})=>{
    if(!active||token!==epoch)return
    if(data.type==='ready'){workerReady=true;q<HTMLElement>('.archive-retry-tracking').hidden=true;message.textContent='양손을 보여주세요. 무기 없이도 촬영할 수 있어요.'}
    if(data.type==='error'){busy=false;workerReady=false;worker?.terminate();worker=undefined;message.textContent='손 인식 모델을 불러오지 못했어요. 마우스 선택과 촬영은 계속 사용할 수 있어요.';q<HTMLElement>('.archive-retry-tracking').hidden=false}
-   if(data.type==='result'){busy=false;if(publish.open)return;if(editing)editor.onHands(data.hands,video.videoWidth,video.videoHeight,performance.now());else updateHands(data.hands,performance.now())}
+   if(data.type==='result'){busy=false;if(publish.open)return;if(editing)editor.onHands(data.hands,video.videoWidth,video.videoHeight,performance.now());else if(preview.hidden)updateHands(data.hands,performance.now())}
    if(editing&&data.type!=='result')editor.cameraStatus(data.type==='ready'?'한 손의 검지를 접었다 펴주세요. 영상은 표시되지 않아요.':message.textContent??'')
   };worker.onerror=()=>{if(token!==epoch)return;busy=false;workerReady=false;message.textContent='손 인식 오류예요. 손 인식 재시도를 눌러주세요.';q<HTMLElement>('.archive-retry-tracking').hidden=false;if(editing)editor.cameraStatus(message.textContent??'')}
   worker.postMessage({type:'init',base:new URL('./hand-tracking/',document.baseURI).href})
@@ -62,7 +93,7 @@ export function mountArchive(host:HTMLElement,options:{onClosed:(published?: Pub
   try{if(!navigator.mediaDevices?.getUserMedia)throw Error('secure')
    const acquired=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}},audio:false})
    if(!active||token!==epoch){acquired.getTracks().forEach(t=>t.stop());return}stream=acquired;video.srcObject=acquired;await video.play();if(!active||token!==epoch)return
-   cameraReady=video.videoWidth>0;loadingCamera=false;message.textContent='카메라 연결 완료. 양손 인식 모델을 준비하고 있어요.';beginTracking(token);lock()
+   cameraReady=video.videoWidth>0;loadingCamera=false;message.textContent='카메라 연결 완료. 양손 인식 모델을 준비하고 있어요.';beginTracking(token);lock();invalidatePreview()
    acquired.getVideoTracks()[0]?.addEventListener('ended',()=>{if(active&&token===epoch){stopCamera();message.textContent='카메라 연결이 끊겼어요. 재시도해주세요.';q<HTMLElement>('.archive-retry-camera').hidden=false;if(editing)editor.cameraStatus(message.textContent??'')}},{once:true})
   }catch(error){if(!active||token!==epoch)return;loadingCamera=false;cameraReady=false;const name=error instanceof DOMException?error.name:'';message.textContent=name==='NotAllowedError'?'카메라 권한이 거부되었어요. 주소창의 카메라 권한을 허용한 뒤 재시도해주세요.':name==='NotFoundError'?'카메라를 찾지 못했어요. 연결한 뒤 재시도해주세요.':'카메라를 열 수 없어요. 다른 앱의 사용 여부와 HTTPS 연결을 확인한 뒤 재시도해주세요.';q<HTMLElement>('.archive-retry-camera').hidden=false;if(editing)editor.cameraStatus(message.textContent??'');lock()}
  }
@@ -80,12 +111,21 @@ export function mountArchive(host:HTMLElement,options:{onClosed:(published?: Pub
  }
  function hit(point:Point,button:HTMLElement){const sr=stage.getBoundingClientRect(),r=button.getBoundingClientRect(),x=sr.x+point.x/PHOTO_W*sr.width,y=sr.y+point.y/PHOTO_H*sr.height;return Math.hypot((x-(r.x+r.width/2))/(r.width/2),(y-(r.y+r.height/2))/(r.height/2))<=1}
  function dwell(now:number){if(deadline||capturePending||!preview.hidden)return
-  host.querySelectorAll<HTMLElement>('.archive-ring').forEach(r=>r.style.setProperty('--progress','0deg'))
+  progress.clear()
   for(const side of ['Left','Right'] as HandSide[]){const p=poses[side];if(!p||now-p.seen>160){dwells[side].reset();continue}
-   let target:HTMLElement|undefined;if(menuOpen&&now-menuSince>550)target=bubbles.find(b=>hit(p.tip,b));else if(!menuOpen&&now-menuSince>450&&hit(p.tip,menuButton))target=menuButton
+   let target:HTMLButtonElement|undefined;if(menuOpen&&now-menuSince>550)target=bubbles.find(b=>hit(p.tip,b));else if(!menuOpen&&now-menuSince>450&&hit(p.tip,menuButton))target=menuButton
    const id=target?.dataset.weapon??(target?'open':''),d=dwells[side].update(id,now,menuOpen?500:400)
-   target?.querySelector<HTMLElement>('.archive-ring')?.style.setProperty('--progress',d.progress*360+'deg')
-   if(d.fire){if(id==='open'){chooseSide(side);setMenu(true)}else equip(side,id as WeaponId);break}
+   if (target) progress.set(rings.get(target)!, d.progress * 360)
+   if(d.fire){if(id==='open'){chooseSide(side);setMenu(true)}else equip(side,id as WeaponId);return}
+  }
+  for (const ring of litRings.keys()) {
+   if (!progress.get(ring)) { ring.style.setProperty('--progress','0deg'); litRings.delete(ring) }
+  }
+  for (const [ring, value] of progress) {
+   if (value) {
+    if (litRings.get(ring) !== value) ring.style.setProperty('--progress', value+'deg')
+    litRings.set(ring, value)
+   }
   }
  }
  function drawWeapon(c:CanvasRenderingContext2D,side:HandSide,p:Pose,now:number){
@@ -116,35 +156,60 @@ export function mountArchive(host:HTMLElement,options:{onClosed:(published?: Pub
   if(!active||token!==epoch)return;capturePending=false;if(!blob){message.textContent='사진 저장에 실패했어요. 다시 촬영해주세요.';lock();return}
   captureId = crypto.randomUUID()
   if(archivePhoto.url)URL.revokeObjectURL(archivePhoto.url);archivePhoto.blob=blob;archivePhoto.frame=frame;archivePhoto.url=URL.createObjectURL(blob);photoUrl=archivePhoto.url
-  q<HTMLImageElement>('.archive-photo').src=photoUrl;q<HTMLAnchorElement>('.archive-download').href=photoUrl;preview.hidden=false;workerReady=false;cancelAnimationFrame(raf);message.textContent='찰칵! 사진이 완성됐어요.';stage.dataset.captures=String(Number(stage.dataset.captures??0)+1);lock()
+  q<HTMLImageElement>('.archive-photo').src=photoUrl;q<HTMLAnchorElement>('.archive-download').href=photoUrl;preview.hidden=false;stopTick();pausePreviewCamera();message.textContent='찰칵! 사진이 완성됐어요.';stage.dataset.captures=String(Number(stage.dataset.captures??0)+1);lock()
  }
- function tick(now:number){if(!active)return;raf=requestAnimationFrame(tick);if(document.hidden)return
-  if(now-lastTick>=1000/30){lastTick=now;if(editing)editor.tick(now);else{render(ctx,canvas.width,canvas.height,now);dwell(now)}}
-  if(deadline){count.textContent=String(Math.max(1,Math.ceil((deadline-now)/1000)));if(now>=deadline)void capture(now)}
+ function tick(now:number){raf=0;if(!active||document.hidden||(!editing&&!preview.hidden))return
+  if(paintPending||now-lastTick>=1000/30){lastTick=now;paintPending=false;if(editing)editor.tick(now);else{render(ctx,canvas.width,canvas.height,now);dwell(now)}}
+  if(deadline){const seconds=String(Math.max(1,Math.ceil((deadline-now)/1000)));if(count.textContent!==seconds)count.textContent=seconds;if(now>=deadline)void capture(now)}
   if(!publish.open&&cameraReady&&workerReady&&!busy&&(editing||preview.hidden)&&now-lastInference>65&&video.currentTime!==lastVideoTime){busy=true;lastInference=now;lastVideoTime=video.currentTime;const token=epoch
    void createImageBitmap(video,{resizeWidth:640,resizeHeight:Math.round(640*video.videoHeight/video.videoWidth)}).then(bitmap=>{if(!active||token!==epoch||!worker){bitmap.close();return}worker.postMessage({type:'frame',frame:bitmap,timestamp:now},[bitmap])}).catch(()=>{if(token===epoch)busy=false})
   }
+  scheduleTick()
  }
- arrows.forEach(b=>b.addEventListener('click',()=>{if(b.disabled)return;frame=(frame+1)%2;archivePhoto.frame=frame;stage.dataset.frame=String(frame);delete poses.Left;delete poses.Right;lock()},{signal:events.signal}))
+ arrows.forEach(b=>b.addEventListener('click',()=>{if(b.disabled)return;frame=(frame+1)%2;archivePhoto.frame=frame;stage.dataset.frame=String(frame);delete poses.Left;delete poses.Right;lock();invalidatePreview()},{signal:events.signal}))
  menuButton.addEventListener('click',()=>{if(!deadline){mouseTest=true;setMenu(!menuOpen)}},{signal:events.signal})
  bubbles.forEach(b=>b.addEventListener('click',()=>{mouseTest=true;equip(selectedHand,b.dataset.weapon as WeaponId)},{signal:events.signal}))
  host.querySelectorAll<HTMLButtonElement>('[data-hand]').forEach(b=>b.addEventListener('click',()=>chooseSide(b.dataset.hand as HandSide),{signal:events.signal}))
- q<HTMLElement>('.archive-unequip').addEventListener('click',()=>{if(!deadline)archivePhoto.weapons[selectedHand]=null},{signal:events.signal})
+ q<HTMLElement>('.archive-unequip').addEventListener('click',()=>{if(!deadline){archivePhoto.weapons[selectedHand]=null;invalidatePreview()}},{signal:events.signal})
  shutter.addEventListener('click',()=>{if(shutter.disabled)return;setMenu(false);deadline=performance.now()+3000;count.textContent='3';lock()},{signal:events.signal})
  q<HTMLElement>('.archive-retry-camera').addEventListener('click',()=>void startCamera(),{signal:events.signal})
  q<HTMLElement>('.archive-retry-tracking').addEventListener('click',()=>{if(cameraReady)beginTracking(epoch)},{signal:events.signal})
- q<HTMLElement>('.archive-retake').addEventListener('click',()=>{preview.hidden=true;preview.querySelector('p')!.textContent='';cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);if(cameraReady)beginTracking(epoch);else void startCamera();lock()},{signal:events.signal})
- q<HTMLElement>('.archive-decorate').addEventListener('click',()=>{if(!archivePhoto.blob||editing)return;editing=true;setMenu(false);preview.hidden=true;void editor.open(archivePhoto.url,frames[archivePhoto.frame]!.window).then(()=>{if(!active||!editing)return;cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);if(cameraReady)beginTracking(epoch);else editor.cameraStatus('마우스로 그리거나 손 인식 시작을 눌러주세요.')})},{signal:events.signal})
+ q<HTMLElement>('.archive-retake').addEventListener('click',()=>{
+  preview.hidden=true;preview.querySelector('p')!.textContent=''
+  if(cameraReady){resumePreviewCamera();if(!worker)beginTracking(epoch)}else void startCamera()
+  lock();invalidatePreview()
+ },{signal:events.signal})
+ q<HTMLElement>('.archive-decorate').addEventListener('click',()=>{if(!archivePhoto.blob||editing)return;editing=true;setMenu(false);preview.hidden=true;void editor.open(archivePhoto.url,frames[archivePhoto.frame]!.window).then(()=>{if(!active||!editing)return;if(cameraReady){resumePreviewCamera();if(!worker)beginTracking(epoch)}else editor.cameraStatus('마우스로 그리거나 손 인식 시작을 눌러주세요.');scheduleTick()})},{signal:events.signal})
  q<HTMLElement>('.archive-publish').addEventListener('click', () => {
   const blob = archivePhoto.blob
   if (active && blob && !preview.hidden) void publish.show(captureId, () => Promise.resolve(blob))
  }, { signal: events.signal })
- function close(published?: PublishedPhoto){if(!active)return;publish.close();editing=false;editor.close();active=false;deadline=0;capturePending=false;cancelAnimationFrame(raf);stopCamera();setMenu(false);count.textContent='';host.hidden=true;options.onClosed(published)}
+ function close(published?: PublishedPhoto){if(!active)return;publish.close();editing=false;editor.close();active=false;deadline=0;capturePending=false;stopTick();stopCamera();setMenu(false);count.textContent='';host.hidden=true;options.onClosed(published)}
  q<HTMLElement>('.archive-back').addEventListener('click',()=>close(),{signal:events.signal})
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&active){deadline=0;capturePending=false;count.textContent='';stopCamera();message.textContent='카메라를 일시 중지했어요. 돌아오면 재시도해주세요.';q<HTMLElement>('.archive-retry-camera').hidden=false;if(editing)editor.cameraStatus(message.textContent??'')}},{signal:events.signal})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&active){stopTick();deadline=0;capturePending=false;count.textContent='';stopCamera();message.textContent='카메라를 일시 중지했어요. 돌아오면 재시도해주세요.';q<HTMLElement>('.archive-retry-camera').hidden=false;if(editing)editor.cameraStatus(message.textContent??'')}else scheduleTick()},{signal:events.signal})
  return {
-  async open(){if(disposed||active)return;active=true;host.hidden=false;preview.hidden=true;frame=archivePhoto.frame;stage.dataset.frame=String(frame);scene.animate([{opacity:0},{opacity:1}],{duration:300});void startCamera();cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);try{await loadAssets();if(active)lock()}catch{if(active)message.textContent='프레임 또는 무기 이미지를 불러오지 못했어요. Back으로 돌아갔다가 다시 열어주세요.'}},
+  async open(returnTo: 'menu' | 'wall' | 'hunt' = 'menu') {
+   if (disposed || active) return
+   active = true
+   host.hidden = false
+   preview.hidden = true
+   frame = archivePhoto.frame
+   stage.dataset.frame = String(frame)
+   const back = q<HTMLButtonElement>('.archive-back')
+   const destinations = { menu: '메뉴로', wall: 'Hunter Wall로', hunt: '사냥 화면으로' }
+   back.setAttribute('aria-label', `Back — ${destinations[returnTo]} 돌아가기`)
+   if (returnTo === 'hunt') back.focus({ preventScroll: true })
+   scene.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 })
+   void startCamera()
+   invalidatePreview()
+   try {
+    await loadAssets()
+    if (active) lock()
+   } catch {
+    if (active) message.textContent = '프레임 또는 무기 이미지를 불러오지 못했어요. Back으로 돌아갔다가 다시 열어주세요.'
+   }
+  },
   close,
-  dispose(){disposed=true;publish.close();editing=false;editor.dispose();active=false;deadline=0;cancelAnimationFrame(raf);stopCamera();events.abort();scene.getAnimations({subtree:true}).forEach(a=>a.cancel());host.innerHTML=''},
+  dispose(){disposed=true;publish.close();editing=false;editor.dispose();active=false;deadline=0;stopTick();stopCamera();events.abort();scene.getAnimations({subtree:true}).forEach(a=>a.cancel());host.innerHTML=''},
  }
 }

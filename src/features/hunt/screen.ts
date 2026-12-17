@@ -15,7 +15,7 @@ import { mountMyRoomCapture } from './my-room-capture'
 
 export type HuntAction = 'id' | 'weapon' | 'home' | 'detector' | 'todo' | 'wall' | 'previous' | 'next'
 export type HuntActionDetail = { action: HuntAction; locationId: string }
-export type HuntOptions = { onAction?: (detail: HuntActionDetail) => void }
+export type HuntOptions = { onAction?: (detail: HuntActionDetail) => void; onVictory?: () => void }
 
 /** One persistent HUD; paired image layers crossfade without replacing controls. */
 export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
@@ -76,6 +76,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   }, () => { if (captureDisco()) disco.refresh() })
   const counter = scene.querySelector<HTMLOutputElement>('.hunt-counter')!
   const clear = scene.querySelector<HTMLElement>('.hunt-clear')!
+  let victoryStarted = false
   function updateCounter() {
     const { count, target } = getCaptureProgress(scene.dataset.locationId)
     counter.textContent = `${count}/${target}`
@@ -84,7 +85,17 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     scene.dataset.cleared = String(cleared)
   }
   updateCounter()
-  scene.addEventListener('capture:success', updateCounter, { signal:controller.signal })
+  scene.addEventListener('capture:success', () => {
+    updateCounter()
+    if (victoryStarted || scene.dataset.cleared !== 'true' || !options.onVictory) return
+    victoryStarted = true
+    scene.inert = true
+    const lastEffects = [...scene.querySelectorAll('.room-ghost.is-captured img, .hammer-impact')]
+      .flatMap(element => element.getAnimations({ subtree: true }).map(animation => animation.finished))
+    void Promise.allSettled(lastEffects).then(() => {
+      if (!disposed) options.onVictory?.()
+    })
+  }, { signal: controller.signal })
   const backgrounds = [...host.querySelectorAll<HTMLImageElement>('.hunt-background')]
   const labels = [...host.querySelectorAll<HTMLImageElement>('.hunt-location-image')]
   const buttons = [...host.querySelectorAll<HTMLButtonElement>('.hunt-button')]
@@ -124,8 +135,14 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
     void pending.catch(() => preloadCache.delete(key))
     return pending
   }
-  // Begin loading during the intro/menu, rather than on the first arrow click.
-  huntLocations.forEach(next => { void preload(next).catch(() => undefined) })
+  // Warm the rooms reachable from the current arrows when the hunt is visible.
+  function preloadNeighbors() {
+    const index = huntLocations.findIndex(room => room.id === location.id)
+    for (const offset of [-1, 1]) {
+      const neighbor = huntLocations[(index + offset + huntLocations.length) % huntLocations.length]!
+      void preload(neighbor).catch(() => undefined)
+    }
+  }
 
   const changeLocation = async (next: HuntLocation, epoch: number): Promise<void> => {
     if (disposed || suspended || epoch !== navigationEpoch || next.id === location.id) return
@@ -191,6 +208,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
       activeLayer = incoming
       location = next
       scene.dataset.locationId = next.id
+      preloadNeighbors()
       roomMusic.setDialogue(false);roomMusic.setRoom(ready?next.id:'')
       updateCounter()
       counter.setAttribute('aria-label', `${next.name} 일반 유령 포획 수`)
@@ -232,6 +250,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   const enable = () => {
     if (disposed || ready) return
     ready = true
+    preloadNeighbors()
     roomMusic.setRoom(location.id)
     dial.setEnabled(true)
     if (hasRoomGhosts(location.id)) capture.activate()
@@ -276,6 +295,7 @@ export function mountHunt(host: HTMLElement, options: HuntOptions = {}) {
   function resume(focusAction: 'id' | 'weapon' | 'detector' | 'todo' | 'wall' = 'todo') {
     if (disposed) return
     suspended = false
+    scene.inert = false
     roomMusic.setRoom(location.id)
     if (hasRoomGhosts(location.id)) capture.resume()
     dial.setEnabled(true)

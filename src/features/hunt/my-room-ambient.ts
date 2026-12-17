@@ -20,12 +20,34 @@ export function mountMyRoomAmbient(scene: HTMLElement) {
   const beadContext = beads.getContext('2d')!
   const screen = crt.getContext('2d')!
   const image = new Image(), ghost = new Image()
-  image.src = './hunt/bead-curtain.png'
-  ghost.src = './hunt/my-room-ghost.png'
   let assetsReady = false
-  const ready = Promise.all([image.decode(), ghost.decode()]).then(() => {
-    if (!disposed) assetsReady = true
-  }).catch(() => { root.dataset.assetError = 'true' })
+  let assets: Promise<void> | undefined
+  const seam = new Path2D('M0 0H300V520H246V660H0Z')
+  const strings = centers.map((center, i) => {
+    const left = i === 0 ? 270 : (centers[i - 1]! + center) / 2
+    const right = i === centers.length - 1 ? 790 : (center + centers[i + 1]!) / 2
+    return {
+      left, width: right - left, x:35.6 + (left - curtain.sourceLeft) * curtain.scale,
+      period:3.15 + (i * .371) % 1.8, top:tops[i]!, slices:[] as { y:number; h:number; dy:number; dh:number; depth:number }[],
+    }
+  })
+  function load() {
+    if (assets) return assets
+    image.src = './hunt/bead-curtain.png'
+    ghost.src = './hunt/my-room-ghost.png'
+    assets = Promise.all([image.decode(), ghost.decode()]).then(() => {
+      if (disposed) return
+      for (const string of strings) {
+        for (let y = 0; y < image.height; y += 3) {
+          const h = Math.min(3, image.height - y)
+          const depth = Math.max(0, (y - string.top) / (image.height - string.top)) ** 1.6
+          string.slices.push({ y, h, dy:y * curtain.scale, dh:h * curtain.scale + .05, depth })
+        }
+      }
+      assetsReady = true
+    }).catch(() => { root.dataset.assetError = 'true'; assets = undefined })
+    return assets
+  }
   let wanted = false, disposed = false, frame = 0, last = 0
   let nextGlitch = 0, glitchUntil = 0, glitchStart = 0
   function resize() {
@@ -39,26 +61,15 @@ export function mountMyRoomAmbient(scene: HTMLElement) {
     beadContext.clearRect(0, 0, beads.width, beads.height)
     beadContext.save()
     // The desk/seat remains in front of the final two hanging strings.
-    beadContext.beginPath()
-    beadContext.moveTo(0, 0); beadContext.lineTo(300, 0)
-    beadContext.lineTo(300, 520); beadContext.lineTo(246, 520)
-    beadContext.lineTo(246, 660); beadContext.lineTo(0, 660)
-    beadContext.closePath(); beadContext.clip()
-    for (let i = 0; i < centers.length; i++) {
-      const center = centers[i]!, top = tops[i]!
-      const left = i === 0 ? 270 : (centers[i - 1]! + center) / 2
-      const right = i === centers.length - 1 ? 790 : (center + centers[i + 1]!) / 2
-      const period = 3.15 + (i * .371) % 1.8
-      const wave = motion.matches ? 0 : Math.sin(seconds * Math.PI * 2 / period + i * 1.73)
+    beadContext.clip(seam)
+    const reduced = motion.matches
+    for (const [i, string] of strings.entries()) {
+      const wave = reduced ? 0 : Math.sin(seconds * Math.PI * 2 / string.period + i * 1.73) * 6
       // Fine horizontal slices bend each string, with its top pinned exactly.
       // No wall pixels are sampled; the clean background stays untouched.
-      for (let y = 0; y < image.height; y += 3) {
-        const h = Math.min(3, image.height - y)
-        const depth = Math.max(0, (y - top) / (image.height - top))
-        const sway = wave * 6 * depth ** 1.6
-        const dx = 35.6 + (left - curtain.sourceLeft) * curtain.scale + sway
-        beadContext.drawImage(image, left, y, right - left, h,
-          dx, y * curtain.scale, (right - left) * curtain.scale, h * curtain.scale + .05)
+      for (const slice of string.slices) {
+        beadContext.drawImage(image, string.left, slice.y, string.width, slice.h,
+          string.x + wave * slice.depth, slice.dy, string.width * curtain.scale, slice.dh)
       }
     }
     beadContext.restore()
@@ -119,7 +130,6 @@ export function mountMyRoomAmbient(scene: HTMLElement) {
   function tick(now: number) {
     frame = 0
     if (!wanted || disposed || document.hidden) return
-    root.dataset.running = String(!motion.matches)
     if (motion.matches) paintBeads(0)
     if (now - last >= 1000 / 30 || motion.matches) {
       last = now
@@ -145,7 +155,7 @@ export function mountMyRoomAmbient(scene: HTMLElement) {
     activate() {
       if (disposed || wanted || scene.dataset.locationId !== 'my-room') return
       wanted = true; resize()
-      void ready.then(() => { if (wanted && !disposed) { root.hidden = false; paintBeads(performance.now() / 1000); start() } })
+      void load().then(() => { if (wanted && !disposed) { root.hidden = false; paintBeads(performance.now() / 1000); start() } })
     },
     deactivate() { wanted = false; stop(); root.hidden = true; glitchUntil = 0; root.dataset.glitch = 'false'; root.dataset.apparition = 'false'; screen.clearRect(0, 0, crt.width, crt.height) },
     dispose() { disposed = true; wanted = false; stop(); events.abort(); root.remove() },

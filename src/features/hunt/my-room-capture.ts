@@ -215,7 +215,6 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     ghost.lasso?.dispose();ghost.lasso=undefined
     ghost.caught=now;ghost.lifecycle='captured';ghost.node.dataset.state='captured';ghost.contact=0;ghost.node.classList.add('is-captured')
     roomProgress().count++
-    scene.dispatchEvent(new CustomEvent('capture:success',{bubbles:true,detail:{count:roomProgress().count}}))
     if (roomProgress().count === roomProgress().target) {
       nextSpawn = Infinity
       for (const other of ghosts) {
@@ -228,6 +227,7 @@ export function mountMyRoomCapture(scene:HTMLElement) {
       stopTracking()
       say('이 구역의 일반 유령을 모두 잡았어요!')
     } else say('유령을 잡았어요! 다른 유령에 검지를 가져가세요.')
+    scene.dispatchEvent(new CustomEvent('capture:success',{bubbles:true,detail:{count:roomProgress().count}}))
   }
   function consumeResult(tip:Point|null,timestamp:number) {
     const now=performance.now();lastResult=now
@@ -325,7 +325,9 @@ export function mountMyRoomCapture(scene:HTMLElement) {
     if (alpha && now >= nextSpawn && ghosts.length < ghostSettings.maxVisible) {
       nextSpawn = now + (spawn(now) ? randomDuration(ghostSettings.spawnInterval) : ghostSettings.placementRetry)
     }
-    animationFrame = requestAnimationFrame(tick)
+    const idleAfterClear = ghosts.length === 0 && !equipped && state === 'off' &&
+      roomProgress().count >= roomProgress().target
+    animationFrame = idleAfterClear ? 0 : requestAnimationFrame(tick)
   }
 
   function pause(keepCamera = false) {

@@ -15,6 +15,14 @@ export function mountRhythm(scene:HTMLElement,onMode:(active:boolean)=>void,onCl
  let active=false,frame=0,epoch=0,start=0,playing=false,success=0,combo=0,best=0,messageUntil=0,animation:Animation|undefined
  let chart:{lane:number;time:number;done:boolean;el:HTMLImageElement}[]=[]
  const held=new Set<string>(),events=new AbortController()
+ let target=0,travel=0
+ function measureField() {
+  target=field.clientWidth*298/1008*.5
+  travel=field.clientHeight-target
+ }
+ const fieldSize=new ResizeObserver(measureField)
+ fieldSize.observe(field)
+ function showFeedback(text:string) { if(feedback.textContent!==text)feedback.textContent=text }
  function clear(){player.stop();cancelAnimationFrame(frame);frame=0;held.clear();animation?.cancel();animation=undefined;notes.replaceChildren();chart=[];playing=false}
  function close(){if(!active)return;active=false;epoch++;selection++;clear();root.hidden=true;root.dataset.state='closed';scene.classList.remove('rhythm-active');onMode(false)}
  function mark(n:typeof chart[number]|undefined,judgment:string,now:number){
@@ -27,16 +35,23 @@ export function mountRhythm(scene:HTMLElement,onMode:(active:boolean)=>void,onCl
   const now=player.now()
   if(!active)return
   const elapsed=now-start
-  if(elapsed<0){feedback.textContent=elapsed<-3000?'3':elapsed<-2000?'2':elapsed<-1000?'1':'GO!'}
+  if(elapsed<0){showFeedback(elapsed<-3000?'3':elapsed<-2000?'2':elapsed<-1000?'1':'GO!')}
   else{
-   playing=true;root.dataset.state='playing';if(now>messageUntil)feedback.textContent=''
-   const target=field.clientWidth*298/1008*.5,travel=field.clientHeight-target
-   for(const n of chart){if(n.done)continue;const remaining=n.time-elapsed;n.el.hidden=remaining>2200;n.el.style.top=`${target+remaining/2200*travel}px`;if(remaining< -200)mark(n,'MISS',now)}
+   if(!playing){playing=true;root.dataset.state='playing'}
+   if(now>messageUntil)showFeedback('')
+   for(const n of chart){
+    if(n.done)continue
+    const remaining=n.time-elapsed
+    if(remaining>2200)continue
+    if(remaining< -200){mark(n,'MISS',now);continue}
+    if(n.el.hidden)n.el.hidden=false
+    n.el.style.top=`${target+remaining/2200*travel}px`
+   }
    if(elapsed>=20000&&chart.every(n=>n.done)){finish();return}
   }
   frame=requestAnimationFrame(tick)
  }
- function play(){if(discoProgress.captured||!selected||!buffer)return;clear();picker.hidden=true;result.hidden=true;success=combo=best=0;messageUntil=0;root.dataset.state='countdown';const beat=60000/selected!.bpm,first=Math.ceil(2000/beat)*beat;const times=Array.from({length:Math.floor((19500-first)/beat)+1},(_,i)=>({lane:[0,1,2,3,1,0,3,2][i%8]!,time:first+i*beat}));chart=times.map(n=>{const el=document.createElement('img');el.src=`./rhythm/${directions[n.lane]}.png`;el.className='rhythm-note';el.style.left=`${[13.4,37.4,61.4,85.4][n.lane]}%`;el.alt='';el.hidden=true;notes.append(el);return {...n,el,done:false}});start=player.play(buffer!,selected!,4,20);frame=requestAnimationFrame(tick)}
+ function play(){if(discoProgress.captured||!selected||!buffer)return;clear();picker.hidden=true;result.hidden=true;success=combo=best=0;messageUntil=0;root.dataset.state='countdown';const beat=60000/selected!.bpm,first=Math.ceil(2000/beat)*beat;const times=Array.from({length:Math.floor((19500-first)/beat)+1},(_,i)=>({lane:[0,1,2,3,1,0,3,2][i%8]!,time:first+i*beat}));chart=times.map(n=>{const el=document.createElement('img');el.src=`./rhythm/${directions[n.lane]}.png`;el.className='rhythm-note';el.style.left=`${[13.4,37.4,61.4,85.4][n.lane]}%`;el.alt='';el.hidden=true;notes.append(el);return {...n,el,done:false}});measureField();start=player.play(buffer!,selected!,4,20);frame=requestAnimationFrame(tick)}
  async function open(){if(active||discoProgress.captured)return;active=true;const token=++epoch;root.hidden=false;root.dataset.state='entering';scene.classList.add('rhythm-active');onMode(true);try{await Promise.all([...root.querySelectorAll('img')].map(i=>i.decode()))}catch{}if(!active||token!==epoch)return;const transition=root.animate([{opacity:0},{opacity:1}],{duration:1000,easing:'ease-out'});await transition.finished.catch(()=>{});if(active&&token===epoch)void choose()}
  window.addEventListener('keydown',e=>{const lane=keys.indexOf(e.key);if(!active||lane<0)return;e.preventDefault();if(e.repeat||held.has(e.key))return;held.add(e.key);if(!playing)return;const now=player.now(),time=now-start;const n=chart.filter(n=>!n.done&&n.lane===lane).sort((a,b)=>Math.abs(a.time-time)-Math.abs(b.time-time))[0];if(n&&Math.abs(n.time-time)<=200)mark(n,judgeTiming(n.time-time),now);else mark(undefined,'MISS',now)},{signal:events.signal})
  window.addEventListener('keyup',e=>held.delete(e.key),{signal:events.signal});window.addEventListener('blur',()=>held.clear(),{signal:events.signal})
@@ -52,5 +67,5 @@ export function mountRhythm(scene:HTMLElement,onMode:(active:boolean)=>void,onCl
   try{const decoded=await player.load(selected!);if(!active||token!==selection||life!==epoch)return;buffer=decoded;player.play(buffer,selected!,0,5);info.replaceChildren();const a=document.createElement('a');a.href=selected!.url;a.target='_blank';a.rel='noopener';a.textContent=`${selected!.name} · ${selected!.bpm} BPM · ${selected!.artist} · CC0`;info.append(a);startButton.disabled=false}catch{if(active&&token===selection){info.textContent='재생하지 못했어요. 패드를 다시 눌러주세요.';startButton.disabled=true}}
  },{signal:events.signal}))
  startButton.addEventListener('click',play,{signal:events.signal})
- return {open,close,dispose(){close();player.dispose();events.abort();root.remove()}}
+ return {open,close,dispose(){close();fieldSize.disconnect();player.dispose();events.abort();root.remove()}}
 }

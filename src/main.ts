@@ -9,6 +9,17 @@ import { mountSlush } from './features/slush/screen'
 import { mountWeapons } from './features/weapons/screen'
 import { mountHunterId } from './features/hunter-id/screen'
 import { mountHunterWall } from './features/hunter-wall/screen'
+import { mountVictory } from './features/victory/screen'
+
+function lazyScreen<Args extends unknown[], Result>(
+  mount: () => { open(...args: Args): Result; dispose(): void },
+) {
+  let screen: ReturnType<typeof mount> | undefined
+  return {
+    open(...args: Args) { return (screen ??= mount()).open(...args) },
+    dispose() { screen?.dispose() },
+  }
+}
 
 const app = document.querySelector<HTMLElement>('#app')!
 app.innerHTML = '<div id="menu-screen"></div><div id="intro-screen"></div><div id="hunt-screen" hidden></div><div id="todo-screen" hidden></div><div id="detector-screen" hidden></div><div id="slush-screen" hidden></div><div id="hunter-id-screen" hidden></div><div id="weapons-screen" hidden></div><div id="archive-screen" hidden></div><div id="wall-screen" hidden></div>'
@@ -37,15 +48,20 @@ const todo = mountTodo(todoHost, {
   },
 })
 todo.setEnergyComplete(slush.isComplete())
-const detector = mountDetector(document.querySelector<HTMLElement>('#detector-screen')!, {
+const detector = lazyScreen(() => mountDetector(document.querySelector<HTMLElement>('#detector-screen')!, {
   onBeforeClose: () => { huntHost.hidden = false },
   onClosed: () => {
     if (disposed) return
     showingDetail = false
     hunt.resume('detector')
   },
-})
+}))
 const createHunt = () => mountHunt(huntHost, {
+  onVictory: () => {
+    showingDetail = true
+    hunt.suspend()
+    victory.show()
+  },
   onAction: (detail) => {
     if (detail.action === 'home') { void returnToIntro(); return }
     if (detail.action === 'wall') {
@@ -83,22 +99,22 @@ const hunt = createHunt()
 const menuHost = document.querySelector<HTMLElement>('#menu-screen')!
 let openingId=false
 let idOrigin:'menu'|'hunt'='menu'
-const hunterId=mountHunterId(document.querySelector<HTMLElement>('#hunter-id-screen')!, {
+const hunterId=lazyScreen(() => mountHunterId(document.querySelector<HTMLElement>('#hunter-id-screen')!, {
   onBeforeClose:()=>{if(idOrigin==='hunt')huntHost.hidden=false;else menuHost.hidden=false},
   onClosed:()=>{if(disposed)return;openingId=false;if(idOrigin==='hunt'){showingDetail=false;hunt.resume('id')}else menu.resume('hunter-id')},
-})
+}))
 let openingWeapons=false
 let weaponOrigin:'menu'|'hunt'='menu'
-const weaponScreen=mountWeapons(document.querySelector<HTMLElement>('#weapons-screen')!, {
+const weaponScreen=lazyScreen(() => mountWeapons(document.querySelector<HTMLElement>('#weapons-screen')!, {
   onBeforeClose:()=>{if(weaponOrigin==='hunt')huntHost.hidden=false;else menuHost.hidden=false},
   onClosed:()=>{if(disposed)return;openingWeapons=false;if(weaponOrigin==='hunt'){showingDetail=false;hunt.resume('weapon')}else menu.resume('weapon')},
   onHunt:async()=>{
     if(weaponOrigin==='hunt'){huntHost.hidden=false;showingDetail=false;hunt.resume('weapon');openingWeapons=false;return}
     openingHunt=true;await hunt.reveal();if(disposed)return;menuHost.hidden=true;openingWeapons=false
   },
-})
+}))
 let openingArchive=false
-let archiveOrigin: 'menu' | 'wall' = 'menu'
+let archiveOrigin: 'menu' | 'wall' | 'victory' = 'menu'
 let wallOrigin: 'menu' | 'hunt' = 'hunt'
 const wall = mountHunterWall(document.querySelector<HTMLElement>('#wall-screen')!, {
   onBack: () => {
@@ -117,21 +133,32 @@ const wall = mountHunterWall(document.querySelector<HTMLElement>('#wall-screen')
     openingArchive = true
     archiveOrigin = 'wall'
     wall.hide()
-    void archive.open()
+    void archive.open('wall')
   },
 })
-const archive = mountArchive(document.querySelector<HTMLElement>('#archive-screen')!, {
+const archive = lazyScreen(() => mountArchive(document.querySelector<HTMLElement>('#archive-screen')!, {
   onClosed: published => {
     openingArchive = false
     if (disposed) return
     if (archiveOrigin === 'wall' || published) {
-      if (archiveOrigin === 'menu') wallOrigin = 'menu'
+      if (archiveOrigin !== 'wall') wallOrigin = archiveOrigin === 'victory' ? 'hunt' : 'menu'
       wall.open(published, archiveOrigin === 'wall')
+    } else if (archiveOrigin === 'victory') {
+      showingDetail = false
+      huntHost.hidden = false
+      hunt.resume()
     } else {
       menuHost.hidden = false
       menu.resume('archive')
     }
   },
+}))
+const victory = mountVictory(app, () => {
+  if (disposed || openingArchive) return
+  openingArchive = true
+  archiveOrigin = 'victory'
+  huntHost.hidden = true
+  void archive.open('hunt')
 })
 const menu = mountMenu(menuHost, {
   onSelect: async (action) => {
@@ -200,6 +227,7 @@ const cleanup = () => {
   introHost.removeEventListener('intro:dismissed', menu.reveal)
   disposeIntro()
   menu.dispose()
+  victory.dispose()
   hunt.dispose()
   todo.dispose()
   detector.dispose()

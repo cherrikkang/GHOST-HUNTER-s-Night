@@ -8,29 +8,35 @@ export function mountAtticUfo(scene: HTMLElement) {
   root.innerHTML = '<canvas class="attic-ufo-surface" width="340" height="300"></canvas>'
   scene.insertBefore(root, scene.querySelector('.room-capture-layer') ?? scene.querySelector('.hunt-hud'))
   const canvas = root.querySelector<HTMLCanvasElement>('canvas')!, ctx = canvas.getContext('2d')!
-  const original = new Image(); original.src = './hunt/attic-clean.png'
+  const original = new Image()
   const base = document.createElement('canvas'); base.width = 340; base.height = 300
   const b = base.getContext('2d')!
   // Local canvas starts at background (650,240), in the shared 2880×1800 frame.
   const bulbs = [{x:724,y:324},{x:795,y:322},{x:851,y:328},{x:900,y:331}]
   let loaded = false, active = false, disposed = false, frame = 0, last = 0, seconds = 0
-  const ready = original.decode().then(() => {
-    if (disposed) return
-    b.drawImage(original, 0, 0, original.naturalWidth, original.naturalHeight, -650, -240, 2880, 1800)
-    const pixels = b.getImageData(0, 0, 340, 300), source = new Uint8ClampedArray(pixels.data)
-    // Replace only baked lamp apertures and the small star with neighboring
-    // surface colors. All dome, rim outline, strings and architecture stay original.
-    const patch = (left:number,top:number,width:number,height:number,ellipse=false) => {
-      for (let y=top;y<top+height;y++) for(let x=left;x<left+width;x++) {
-        if(ellipse && ((x-left-width/2)/(width/2))**2+((y-top-height/2)/(height/2))**2>1)continue
-        const t=(x-left)/width, row=y*340*4, dest=row+x*4
-        for(let k=0;k<3;k++)pixels.data[dest+k]=source[row+(left-1)*4+k]!*(1-t)+source[row+(left+width)*4+k]!*t
+  let ready: Promise<void> | undefined
+  function load() {
+    if (ready) return ready
+    original.src = './hunt/attic-clean.png'
+    ready = original.decode().then(() => {
+      if (disposed) return
+      b.drawImage(original, 0, 0, original.naturalWidth, original.naturalHeight, -650, -240, 2880, 1800)
+      const pixels = b.getImageData(0, 0, 340, 300), source = new Uint8ClampedArray(pixels.data)
+      // Replace only baked lamp apertures and the small star with neighboring
+      // surface colors. All dome, rim outline, strings and architecture stay original.
+      const patch = (left:number,top:number,width:number,height:number,ellipse=false) => {
+        for (let y=top;y<top+height;y++) for(let x=left;x<left+width;x++) {
+          if(ellipse && ((x-left-width/2)/(width/2))**2+((y-top-height/2)/(height/2))**2>1)continue
+          const t=(x-left)/width, row=y*340*4, dest=row+x*4
+          for(let k=0;k<3;k++)pixels.data[dest+k]=source[row+(left-1)*4+k]!*(1-t)+source[row+(left+width)*4+k]!*t
+        }
       }
-    }
-    for(const p of bulbs)patch(p.x-650-16,p.y-240-10,32,20,true)
-    patch(787-650,398-240,59,53)
-    b.putImageData(pixels,0,0); loaded=true
-  }).catch(()=>{root.dataset.assetError='true'})
+      for(const p of bulbs)patch(p.x-650-16,p.y-240-10,32,20,true)
+      patch(787-650,398-240,59,53)
+      b.putImageData(pixels,0,0); loaded=true
+    }).catch(()=>{root.dataset.assetError='true';ready=undefined})
+    return ready
+  }
   function resize() {
     const r=scene.getBoundingClientRect(), s=Math.max(r.width/2880,r.height/1800)
     root.style.transform=`translate(${(r.width-2880*s)/2}px,${(r.height-1800*s)/2}px) scale(${s})`
@@ -73,7 +79,7 @@ export function mountAtticUfo(scene: HTMLElement) {
   const observer=new ResizeObserver(()=>{if(active)resize()});observer.observe(scene)
   document.addEventListener('visibilitychange',start,{signal:events.signal});reduced.addEventListener('change',start,{signal:events.signal})
   return {
-    activate(){if(active||disposed||scene.dataset.locationId!=='attic')return;active=true;void ready.then(()=>{if(active&&!disposed&&loaded){root.hidden=false;start()}})},
+    activate(){if(active||disposed||scene.dataset.locationId!=='attic')return;active=true;void load().then(()=>{if(active&&!disposed&&loaded){root.hidden=false;start()}})},
     deactivate(){active=false;stop();root.hidden=true},
     dispose(){disposed=true;active=false;stop();events.abort();observer.disconnect();root.remove()},
   }
